@@ -142,23 +142,34 @@ public class HangarUI : MonoBehaviour
         Color[] pixels = readable.GetPixels(cx, cy, cw, ch);
         if (tempCopy != null) Object.Destroy(tempCopy);
 
-        // 4 köşeden kartın koyu lacivert arka plan rengini referans al
+        // Her satırın sol ve sağ kenarından o satıra ait dikey gradyan arka plan rengini hesapla
+        Color[] rowBg = new Color[ch];
+        for (int y = 0; y < ch; y++)
+        {
+            rowBg[y] = (pixels[y * cw] + pixels[y * cw + (cw - 1)]) * 0.5f;
+        }
         Color bgRef = (pixels[0] + pixels[cw - 1] + pixels[(ch - 1) * cw] + pixels[ch * cw - 1]) * 0.25f;
 
         bool[] isBg = new bool[cw * ch];
         Queue<int> queue = new Queue<int>(cw * 4);
 
-        System.Action<int, int> tryEnqueue = (px, py) =>
+        System.Func<int, int, Color, bool> isBackgroundColor = (px, py, refCol) =>
+        {
+            Color c = pixels[py * cw + px];
+            // Satır gradyanı + genel arka plan + komşu piksel karşılaştırması
+            Color rb = rowBg[py];
+            float dRow = (c.r - rb.r) * (c.r - rb.r) + (c.g - rb.g) * (c.g - rb.g) + (c.b - rb.b) * (c.b - rb.b);
+            float dRef = (c.r - refCol.r) * (c.r - refCol.r) + (c.g - refCol.g) * (c.g - refCol.g) + (c.b - refCol.b) * (c.b - refCol.b);
+            float dGlobal = (c.r - bgRef.r) * (c.r - bgRef.r) + (c.g - bgRef.g) * (c.g - bgRef.g) + (c.b - bgRef.b) * (c.b - bgRef.b);
+            bool cardBlueTone = (c.r < 0.34f && c.g < 0.40f && c.b < 0.48f && c.b >= c.r - 0.03f);
+            return cardBlueTone && (dRow < 0.016f || dGlobal < 0.016f || dRef < 0.0022f);
+        };
+
+        System.Action<int, int, Color> tryEnqueue = (px, py, fromCol) =>
         {
             int idx = py * cw + px;
             if (isBg[idx]) return;
-            Color c = pixels[idx];
-            float dr = c.r - bgRef.r;
-            float dg = c.g - bgRef.g;
-            float db = c.b - bgRef.b;
-            float distSq = dr * dr + dg * dg + db * db;
-            // Kart zemini koyu mavi-lacivert gradyandır; kenarlardan bağlı benzer koyu arka planı temizle
-            if (distSq < 0.0115f && c.r < 0.24f && c.g < 0.30f && c.b < 0.38f)
+            if (isBackgroundColor(px, py, fromCol))
             {
                 isBg[idx] = true;
                 queue.Enqueue(idx);
@@ -167,13 +178,13 @@ public class HangarUI : MonoBehaviour
 
         for (int x = 0; x < cw; x++)
         {
-            tryEnqueue(x, 0);
-            tryEnqueue(x, ch - 1);
+            tryEnqueue(x, 0, rowBg[0]);
+            tryEnqueue(x, ch - 1, rowBg[ch - 1]);
         }
         for (int y = 0; y < ch; y++)
         {
-            tryEnqueue(0, y);
-            tryEnqueue(cw - 1, y);
+            tryEnqueue(0, y, rowBg[y]);
+            tryEnqueue(cw - 1, y, rowBg[y]);
         }
 
         while (queue.Count > 0)
@@ -181,10 +192,50 @@ public class HangarUI : MonoBehaviour
             int idx = queue.Dequeue();
             int px = idx % cw;
             int py = idx / cw;
-            if (px > 0) tryEnqueue(px - 1, py);
-            if (px + 1 < cw) tryEnqueue(px + 1, py);
-            if (py > 0) tryEnqueue(px, py - 1);
-            if (py + 1 < ch) tryEnqueue(px, py + 1);
+            Color cur = pixels[idx];
+            if (px > 0) tryEnqueue(px - 1, py, cur);
+            if (px + 1 < cw) tryEnqueue(px + 1, py, cur);
+            if (py > 0) tryEnqueue(px, py - 1, cur);
+            if (py + 1 < ch) tryEnqueue(px, py + 1, cur);
+        }
+
+        // Ana uçak/drone gövdesine bağlı olmayan kopuk arka plan adacıklarını temizle (yalnızca en büyük gövdeyi tut)
+        int[] compId = new int[cw * ch];
+        int bestComp = 0;
+        int bestSize = 0;
+        int nextComp = 0;
+        List<int> compPixels = new List<int>(256);
+        for (int i = 0; i < cw * ch; i++)
+        {
+            if (isBg[i] || compId[i] != 0) continue;
+            nextComp++;
+            compPixels.Clear();
+            compId[i] = nextComp;
+            queue.Enqueue(i);
+            while (queue.Count > 0)
+            {
+                int idx = queue.Dequeue();
+                compPixels.Add(idx);
+                int px = idx % cw;
+                int py = idx / cw;
+                if (px > 0 && !isBg[idx - 1] && compId[idx - 1] == 0) { compId[idx - 1] = nextComp; queue.Enqueue(idx - 1); }
+                if (px + 1 < cw && !isBg[idx + 1] && compId[idx + 1] == 0) { compId[idx + 1] = nextComp; queue.Enqueue(idx + 1); }
+                if (py > 0 && !isBg[idx - cw] && compId[idx - cw] == 0) { compId[idx - cw] = nextComp; queue.Enqueue(idx - cw); }
+                if (py + 1 < ch && !isBg[idx + cw] && compId[idx + cw] == 0) { compId[idx + cw] = nextComp; queue.Enqueue(idx + cw); }
+            }
+            if (compPixels.Count > bestSize)
+            {
+                bestSize = compPixels.Count;
+                bestComp = nextComp;
+            }
+        }
+        if (bestComp > 0)
+        {
+            for (int i = 0; i < cw * ch; i++)
+            {
+                if (!isBg[i] && compId[i] != bestComp)
+                    isBg[i] = true;
+            }
         }
 
         // Arka plan piksellerini şeffaf yap, 1px kenar yumuşatması uygula
