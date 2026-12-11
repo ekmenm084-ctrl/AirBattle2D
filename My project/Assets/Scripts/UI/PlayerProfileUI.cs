@@ -387,7 +387,7 @@ public class PlayerProfileUI : MonoBehaviour
         {
             if (MainMenuManager.Instance != null && MainMenuManager.Instance.mainPanel != null && MainMenuManager.Instance.mainPanel.activeSelf)
             {
-                MainMenuManager.Instance.OpenStorePanel();
+                MainMenuManager.Instance.OpenHangarPanel();
             }
         });
 

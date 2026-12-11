@@ -311,16 +311,22 @@ public class HangarUI : MonoBehaviour
         return _droneHangarBgSprite != null ? _droneHangarBgSprite : GetHangarBgSprite();
     }
 
-    // Taktik Detay & Özellikler Modalı ("Az ve Öz" Taktik Kart)
+    // Taktik Detay & Özellikler Modalı ("Az ve Öz" Taktik Kart + 4'lü Uçak Yükseltme Barı)
     private GameObject _specsModalObj;
     private Image _specsModalBoxBg;
     private Image _specsVisorBg;
     private Outline _specsModalBoxOutline;
     private TextMeshProUGUI _specsTitleTMP;
+    private TextMeshProUGUI _specsGoldTMP;
     private TextMeshProUGUI _specsRoleTMP;
     private Image _specsShowcaseBg;
     private Image _specsImage;
     private TextMeshProUGUI _specsDetailsTMP;
+    private GameObject _specsUpgradeBarObj;
+    private Button[] _specsUpgradeBtns;
+    private Image[] _specsUpgradeBtnImgs;
+    private TextMeshProUGUI[] _specsUpgradeBtnTMPs;
+    private HangarManager.AircraftType _specsModalAircraftType;
 
     private static RectTransform GetRect(GameObject go)
     {
@@ -1221,16 +1227,26 @@ public class HangarUI : MonoBehaviour
             {
                 loadout = MilitaryStoreManager.EnsureInstance().GetLoadoutStats(type);
             }
+            HangarManager.AircraftUpgradeBonuses planeUpg = (hm != null) ? hm.GetAircraftUpgradeBonuses(type) : default;
 
-            float speedBarVal = Mathf.Clamp01(stats.speedBar + (loadout.bonusSpeed / 12.6f));
-            float maneuverBonus = (loadout.dodgeCdReduction / 2.2f) + (loadout.bonusSpeed / 25f) + (loadout.ultiBonusPercent * 0.4f);
+            float totalBonusSpd = loadout.bonusSpeed + planeUpg.bonusSpeed;
+            float totalBonusHp = loadout.bonusHp + planeUpg.bonusHp;
+            float totalBonusShield = loadout.bonusShield + planeUpg.bonusShield;
+            float totalDodgeRed = loadout.dodgeCdReduction + planeUpg.dodgeCdReduction;
+            float totalUltiBonus = loadout.ultiBonusPercent + planeUpg.ultiBonusPercent;
+            float totalDmgRed = loadout.damageReductionPercent + planeUpg.damageReductionPercent;
+            float totalBonusDmgPerBarrel = loadout.bonusDamage + planeUpg.bonusDamage;
+            float totalBonusCrit = loadout.bonusCrit + planeUpg.bonusCrit;
+
+            float speedBarVal = Mathf.Clamp01(stats.speedBar + (totalBonusSpd / 12.6f));
+            float maneuverBonus = (totalDodgeRed / 2.2f) + (totalBonusSpd / 25f) + (totalUltiBonus * 0.4f);
             float maneuverBarVal = Mathf.Clamp01(stats.maneuverBar + maneuverBonus);
-            float armorBonusBar = ((loadout.bonusHp + loadout.bonusShield) / 350f) + (loadout.damageReductionPercent * 0.8f);
+            float armorBonusBar = ((totalBonusHp + totalBonusShield) / 350f) + (totalDmgRed * 0.8f);
             float armorBarVal = Mathf.Clamp01(stats.armorBar + armorBonusBar);
             float baseSalvoDmg = stats.bulletDamage * stats.bulletsPerShot;
-            float bonusSalvoDmg = loadout.bonusDamage * stats.bulletsPerShot;
+            float bonusSalvoDmg = totalBonusDmgPerBarrel * stats.bulletsPerShot;
             float totalSalvoDmg = baseSalvoDmg + bonusSalvoDmg;
-            float fireBonusBar = (bonusSalvoDmg / 114f) + (loadout.bonusCrit / 100f);
+            float fireBonusBar = (bonusSalvoDmg / 114f) + (totalBonusCrit / 100f);
             float firepowerBarVal = Mathf.Clamp01(stats.firepowerBar + fireBonusBar);
 
             SetBarFillAmount(_hudSpeedFill, speedBarVal);
@@ -1238,16 +1254,16 @@ public class HangarUI : MonoBehaviour
             SetBarFillAmount(_hudArmorFill, armorBarVal);
             SetBarFillAmount(_hudFirepowerFill, firepowerBarVal);
 
-            float totalSpeed = stats.baseSpeed + loadout.bonusSpeed;
-            float totalHpAndShield = stats.baseHp + loadout.bonusHp + loadout.bonusShield;
+            float totalSpeed = stats.baseSpeed + totalBonusSpd;
+            float totalHpAndShield = stats.baseHp + totalBonusHp + totalBonusShield;
             if (_hudSpeedValTMP != null)
-                _hudSpeedValTMP.text = loadout.bonusSpeed > 0.01f ? $"<color=#4ADE80>{totalSpeed:0.0}M</color>" : $"{stats.baseSpeed:0.0}M";
+                _hudSpeedValTMP.text = totalBonusSpd > 0.01f ? $"<color=#4ADE80>{totalSpeed:0.0}M</color>" : $"{stats.baseSpeed:0.0}M";
             if (_hudManeuverValTMP != null)
                 _hudManeuverValTMP.text = maneuverBonus > 0.005f ? $"<color=#4ADE80>%{maneuverBarVal * 100f:0}</color>" : $"%{stats.maneuverBar * 100f:0}";
             if (_hudArmorValTMP != null)
-                _hudArmorValTMP.text = (loadout.bonusHp + loadout.bonusShield) > 0.1f ? $"<color=#4ADE80>{totalHpAndShield:0}HP</color>" : $"{stats.baseHp:0}HP";
+                _hudArmorValTMP.text = (totalBonusHp + totalBonusShield) > 0.1f ? $"<color=#4ADE80>{totalHpAndShield:0}HP</color>" : $"{stats.baseHp:0}HP";
             if (_hudFirepowerValTMP != null)
-                _hudFirepowerValTMP.text = (bonusSalvoDmg > 0.1f || loadout.bonusCrit > 0.1f) ? $"<color=#4ADE80>{totalSalvoDmg:0}DMG</color>" : $"{baseSalvoDmg:0}DMG";
+                _hudFirepowerValTMP.text = (bonusSalvoDmg > 0.1f || totalBonusCrit > 0.1f) ? $"<color=#4ADE80>{totalSalvoDmg:0}DMG</color>" : $"{baseSalvoDmg:0}DMG";
 
             UpdateHudActionButtonVisual(hm, type, playerLevel);
         }
@@ -2340,8 +2356,8 @@ public class HangarUI : MonoBehaviour
         boxRt.anchorMin = new Vector2(0.5f, 0.5f);
         boxRt.anchorMax = new Vector2(0.5f, 0.5f);
         boxRt.pivot = new Vector2(0.5f, 0.5f);
-        boxRt.anchoredPosition = new Vector2(0f, 10f);
-        boxRt.sizeDelta = new Vector2(920f, 620f);
+        boxRt.anchoredPosition = new Vector2(0f, 6f);
+        boxRt.sizeDelta = new Vector2(1020f, 740f);
 
         _specsModalBoxBg = boxObj.AddComponent<Image>();
         _specsModalBoxBg.sprite = MainMenuManager.GetHudSprite("hud_panel_frame", new Color(0f, 0.85f, 1f), new Color(0.03f, 0.06f, 0.12f, 0.98f), false);
@@ -2360,7 +2376,7 @@ public class HangarUI : MonoBehaviour
         vRt.anchorMax = new Vector2(1f, 1f);
         vRt.pivot = new Vector2(0.5f, 1f);
         vRt.anchoredPosition = new Vector2(0f, -14f);
-        vRt.sizeDelta = new Vector2(880f, 56f);
+        vRt.sizeDelta = new Vector2(980f, 58f);
 
         _specsVisorBg = visorObj.AddComponent<Image>();
         _specsVisorBg.sprite = MainMenuManager.GetHudSprite("hud_header_visor", new Color(0f, 0.85f, 1f, 0.9f), new Color(0.04f, 0.10f, 0.18f, 1f), true);
@@ -2382,6 +2398,23 @@ public class HangarUI : MonoBehaviour
         _specsTitleTMP.characterSpacing = 2.0f;
         _specsTitleTMP.alignment = TextAlignmentOptions.Center;
         _specsTitleTMP.color = Color.white;
+
+        // Üst Sol Canlı Altın Göstergesi (Yükseltme yaparken bakiye anlık görünür)
+        GameObject goldHdrObj = new GameObject("ModalGoldText", typeof(RectTransform));
+        goldHdrObj.transform.SetParent(visorObj.transform, false);
+        RectTransform ghRt = GetRect(goldHdrObj);
+        ghRt.anchorMin = new Vector2(0f, 0f);
+        ghRt.anchorMax = new Vector2(0.28f, 1f);
+        ghRt.offsetMin = new Vector2(18f, 0f);
+        ghRt.offsetMax = Vector2.zero;
+        _specsGoldTMP = goldHdrObj.AddComponent<TextMeshProUGUI>();
+        _specsGoldTMP.font = MainMenuManager.GetTacticalFont();
+        _specsGoldTMP.fontSize = 17f;
+        _specsGoldTMP.fontStyle = FontStyles.Bold;
+        _specsGoldTMP.characterSpacing = 1.2f;
+        _specsGoldTMP.alignment = TextAlignmentOptions.MidlineLeft;
+        _specsGoldTMP.color = new Color(1f, 0.86f, 0.25f);
+        _specsGoldTMP.raycastTarget = false;
 
         // Üst Sağ [X] Kapat Butonu
         GameObject closeObj = new GameObject("CloseBtn", typeof(RectTransform));
@@ -2426,8 +2459,8 @@ public class HangarUI : MonoBehaviour
         scRt.anchorMin = new Vector2(0f, 1f);
         scRt.anchorMax = new Vector2(0f, 1f);
         scRt.pivot = new Vector2(0f, 1f);
-        scRt.anchoredPosition = new Vector2(24f, -80f);
-        scRt.sizeDelta = new Vector2(330f, 430f);
+        scRt.anchoredPosition = new Vector2(24f, -84f);
+        scRt.sizeDelta = new Vector2(330f, 415f);
 
         _specsShowcaseBg = scObj.AddComponent<Image>();
         _specsShowcaseBg.sprite = MainMenuManager.GetHudSprite("hud_panel_frame", new Color(0f, 0.85f, 1f, 0.6f), new Color(0.03f, 0.06f, 0.10f, 0.95f), false);
@@ -2469,8 +2502,8 @@ public class HangarUI : MonoBehaviour
         dRt.anchorMin = new Vector2(0f, 1f);
         dRt.anchorMax = new Vector2(0f, 1f);
         dRt.pivot = new Vector2(0f, 1f);
-        dRt.anchoredPosition = new Vector2(370f, -80f);
-        dRt.sizeDelta = new Vector2(525f, 430f);
+        dRt.anchoredPosition = new Vector2(372f, -84f);
+        dRt.sizeDelta = new Vector2(624f, 415f);
 
         Image dBg = detailsObj.AddComponent<Image>();
         dBg.sprite = MainMenuManager.GetHudSprite("hud_panel_frame", new Color(0.25f, 0.35f, 0.50f, 0.8f), new Color(0.02f, 0.05f, 0.09f, 0.95f), false);
@@ -2492,6 +2525,72 @@ public class HangarUI : MonoBehaviour
         _specsDetailsTMP.alignment = TextAlignmentOptions.TopLeft;
         _specsDetailsTMP.color = new Color(0.92f, 0.96f, 1f);
 
+        // 5b. Alt Bölüm: 4'lü Uçak Yükseltme Barı (HIZ, MANEVRA, ZIRH, ATEŞ GÜCÜ - 0..10 Seviye)
+        _specsUpgradeBarObj = new GameObject("AircraftUpgradeBar", typeof(RectTransform));
+        _specsUpgradeBarObj.transform.SetParent(boxObj.transform, false);
+        RectTransform ubRt = GetRect(_specsUpgradeBarObj);
+        ubRt.anchorMin = new Vector2(0f, 0f);
+        ubRt.anchorMax = new Vector2(1f, 0f);
+        ubRt.pivot = new Vector2(0.5f, 0f);
+        ubRt.anchoredPosition = new Vector2(0f, 88f);
+        ubRt.sizeDelta = new Vector2(-48f, 134f);
+
+        _specsUpgradeBtns = new Button[4];
+        _specsUpgradeBtnImgs = new Image[4];
+        _specsUpgradeBtnTMPs = new TextMeshProUGUI[4];
+
+        for (int i = 0; i < 4; i++)
+        {
+            int statIndex = i;
+            GameObject upgObj = new GameObject($"UpgradeStatBtn_{i}", typeof(RectTransform));
+            upgObj.transform.SetParent(_specsUpgradeBarObj.transform, false);
+            RectTransform uRt = GetRect(upgObj);
+            float step = 0.25f;
+            float gap = 0.008f;
+            uRt.anchorMin = new Vector2(i * step + (i == 0 ? 0f : gap), 0f);
+            uRt.anchorMax = new Vector2((i + 1) * step - (i == 3 ? 0f : gap), 1f);
+            uRt.offsetMin = Vector2.zero;
+            uRt.offsetMax = Vector2.zero;
+
+            Image uImg = upgObj.AddComponent<Image>();
+            uImg.sprite = MainMenuManager.GetRoundedBoxSprite("hangar_upg_btn_off", new Color(0.05f, 0.11f, 0.18f, 0.96f), new Color(0.18f, 0.72f, 0.95f, 0.85f), 10, 2);
+            uImg.type = Image.Type.Sliced;
+            uImg.color = Color.white;
+
+            Button uBtn = upgObj.AddComponent<Button>();
+            uBtn.targetGraphic = uImg;
+            uBtn.navigation = new Navigation { mode = Navigation.Mode.None };
+            ColorBlock ucb = uBtn.colors;
+            ucb.normalColor = Color.white;
+            ucb.highlightedColor = new Color(1.16f, 1.16f, 1.16f, 1f);
+            ucb.pressedColor = new Color(0.80f, 0.90f, 1f, 1f);
+            ucb.disabledColor = new Color(0.75f, 0.75f, 0.75f, 0.88f);
+            ucb.fadeDuration = 0.02f;
+            uBtn.colors = ucb;
+            uBtn.onClick.AddListener(() => OnSpecsUpgradeStatClicked((HangarManager.AircraftUpgradeStat)statIndex));
+
+            GameObject uTxtObj = new GameObject("Text", typeof(RectTransform));
+            uTxtObj.transform.SetParent(upgObj.transform, false);
+            RectTransform utRt = GetRect(uTxtObj);
+            utRt.anchorMin = Vector2.zero;
+            utRt.anchorMax = Vector2.one;
+            utRt.offsetMin = new Vector2(8f, 6f);
+            utRt.offsetMax = new Vector2(-8f, -6f);
+
+            TextMeshProUGUI uTMP = uTxtObj.AddComponent<TextMeshProUGUI>();
+            uTMP.font = MainMenuManager.GetTacticalFont();
+            uTMP.fontSize = 15.5f;
+            uTMP.lineSpacing = 4f;
+            uTMP.fontStyle = FontStyles.Bold;
+            uTMP.alignment = TextAlignmentOptions.Center;
+            uTMP.color = Color.white;
+            uTMP.raycastTarget = false;
+
+            _specsUpgradeBtns[i] = uBtn;
+            _specsUpgradeBtnImgs[i] = uImg;
+            _specsUpgradeBtnTMPs[i] = uTMP;
+        }
+
         // 6. Alt Bölüm: Geri Dönüş Butonu (« GERİ DÖN)
         GameObject backBtnObj = new GameObject("BackBtn", typeof(RectTransform));
         backBtnObj.transform.SetParent(boxObj.transform, false);
@@ -2500,7 +2599,7 @@ public class HangarUI : MonoBehaviour
         bRt.anchorMax = new Vector2(0.5f, 0f);
         bRt.pivot = new Vector2(0.5f, 0f);
         bRt.anchoredPosition = new Vector2(0f, 20f);
-        bRt.sizeDelta = new Vector2(300f, 48f);
+        bRt.sizeDelta = new Vector2(320f, 54f);
 
         Image bImg = backBtnObj.AddComponent<Image>();
         bImg.sprite = MainMenuManager.GetHudSprite("hud_btn_cyan", new Color(0f, 0.85f, 1f), new Color(0.04f, 0.12f, 0.22f, 0.95f), true);
@@ -2532,13 +2631,100 @@ public class HangarUI : MonoBehaviour
         _specsModalObj.SetActive(false);
     }
 
+    private void OnSpecsUpgradeStatClicked(HangarManager.AircraftUpgradeStat stat)
+    {
+        HangarManager hm = HangarManager.EnsureInstance();
+        if (hm == null) return;
+
+        if (hm.TryUpgradeAircraftStat(_specsModalAircraftType, stat))
+        {
+            AudioManager.Instance?.PlayButtonClick();
+            RefreshAllVisuals();
+            OpenAircraftSpecsModal(_specsModalAircraftType);
+        }
+    }
+
+    private void RefreshSpecsUpgradeButtons(HangarManager hm, HangarManager.AircraftType type)
+    {
+        if (_specsUpgradeBarObj == null) return;
+        _specsUpgradeBarObj.SetActive(true);
+
+        bool isUnlocked = (hm != null && hm.IsAircraftUnlocked(type));
+        int currentGold = (hm != null) ? hm.gold : 0;
+        int tier = Mathf.Clamp(HangarManager.GetAircraftBaseStats(type).tier, 1, 6);
+        int barrels = HangarManager.GetAircraftBaseStats(type).bulletsPerShot;
+
+        if (_specsGoldTMP != null)
+            _specsGoldTMP.text = $"ALTIN: {currentGold:N0} G";
+
+        string[] statTitles = { "HIZ", "MANEVRA", "ZIRH", "ATEŞ GÜCÜ" };
+        string[] statPerStep =
+        {
+            $"+{(0.28f + tier * 0.04f):0.00} Mach",
+            "-0.09s Kaçış • +%3.5 Ulti",
+            $"+{(12 + tier * 4)} HP • +{(4 + tier * 2)} Kalkan",
+            $"+{((2.0f + tier * 0.6f) * barrels):0.#} DMG • +%2 Kritik"
+        };
+
+        for (int i = 0; i < 4; i++)
+        {
+            var stat = (HangarManager.AircraftUpgradeStat)i;
+            int lvl = (hm != null) ? hm.GetAircraftUpgradeLevel(type, stat) : 0;
+            int maxLvl = HangarManager.MAX_AIRCRAFT_UPGRADE_LEVEL;
+            int cost = (hm != null) ? hm.GetAircraftUpgradeCost(type, stat) : 0;
+            bool isMax = (lvl >= maxLvl);
+            bool canAfford = (isUnlocked && !isMax && currentGold >= cost);
+
+            if (_specsUpgradeBtns != null && _specsUpgradeBtns[i] != null)
+                _specsUpgradeBtns[i].interactable = canAfford;
+
+            if (_specsUpgradeBtnImgs != null && _specsUpgradeBtnImgs[i] != null)
+            {
+                if (isMax)
+                {
+                    _specsUpgradeBtnImgs[i].sprite = MainMenuManager.GetRoundedBoxSprite("hangar_upg_btn_max", new Color(0.05f, 0.22f, 0.14f, 0.96f), new Color(0.22f, 0.90f, 0.52f, 0.95f), 10, 2);
+                }
+                else if (canAfford)
+                {
+                    _specsUpgradeBtnImgs[i].sprite = MainMenuManager.GetRoundedBoxSprite("hangar_upg_btn_can", new Color(0.06f, 0.16f, 0.24f, 0.96f), new Color(0.18f, 0.86f, 1.00f, 0.95f), 10, 2);
+                }
+                else
+                {
+                    _specsUpgradeBtnImgs[i].sprite = MainMenuManager.GetRoundedBoxSprite("hangar_upg_btn_dim", new Color(0.08f, 0.09f, 0.12f, 0.94f), new Color(0.36f, 0.40f, 0.46f, 0.72f), 10, 2);
+                }
+                _specsUpgradeBtnImgs[i].type = Image.Type.Sliced;
+            }
+
+            if (_specsUpgradeBtnTMPs != null && _specsUpgradeBtnTMPs[i] != null)
+            {
+                string actionLine;
+                if (!isUnlocked)
+                    actionLine = "<color=#F87171>UÇAK KİLİTLİ</color>";
+                else if (isMax)
+                    actionLine = "<color=#4ADE80>MAKS SEVİYE</color>";
+                else if (canAfford)
+                    actionLine = $"<color=#FACC15>YÜKSELT • {cost:N0} G</color>";
+                else
+                    actionLine = $"<color=#F87171>{cost:N0} G YETERSİZ</color>";
+
+                _specsUpgradeBtnTMPs[i].text =
+                    $"<size=115%><color=#FFFFFF>{statTitles[i]}</color></size>  <color=#38BDF8>SV.{lvl}/{maxLvl}</color>\n" +
+                    $"<size=82%><color=#94A3B8>{statPerStep[i]}</color></size>\n" +
+                    $"<size=95%>{actionLine}</size>";
+            }
+        }
+    }
+
     public void OpenAircraftSpecsModal(HangarManager.AircraftType type)
     {
         EnsureSpecsModal();
+        _specsModalAircraftType = type;
+        HangarManager hm = HangarManager.EnsureInstance();
+        hm?.LoadHangarData();
         AircraftSpecsData data = GetAircraftSpecsData(type);
 
         if (_specsTitleTMP != null)
-            _specsTitleTMP.text = $"<b><color=#{ColorUtility.ToHtmlStringRGB(data.accentColor)}>{data.displayName}</color>  |  TEKNİK ŞARTNAME</b>";
+            _specsTitleTMP.text = $"<b><color=#{ColorUtility.ToHtmlStringRGB(data.accentColor)}>{data.displayName}</color>  |  ÖZELLİKLER & YÜKSELTME</b>";
 
         if (_specsRoleTMP != null)
             _specsRoleTMP.text = $"<b>{data.tierTag}</b>\n<color=#8AB4F8>{data.roleTag}</color>";
@@ -2556,14 +2742,19 @@ public class HangarUI : MonoBehaviour
             {
                 loadout = MilitaryStoreManager.EnsureInstance().GetLoadoutStats(type);
             }
-            bool hasLoadout = loadout.bonusSpeed > 0.01f || loadout.bonusHp > 0.1f || loadout.bonusDamage > 0.1f ||
-                              loadout.bonusCrit > 0.1f || loadout.bonusShield > 0.1f || loadout.dodgeCdReduction > 0.01f ||
-                              loadout.damageReductionPercent > 0.001f || loadout.ultiBonusPercent > 0.001f;
+            HangarManager.AircraftUpgradeBonuses upg = (hm != null) ? hm.GetAircraftUpgradeBonuses(type) : default;
+            float bSpeed = loadout.bonusSpeed + upg.bonusSpeed;
+            float bHp = loadout.bonusHp + upg.bonusHp;
+            float bDmg = loadout.bonusDamage + upg.bonusDamage;
+            float bCrit = loadout.bonusCrit + upg.bonusCrit;
+            float bShield = loadout.bonusShield + upg.bonusShield;
+            float bDmgRed = loadout.damageReductionPercent + upg.damageReductionPercent;
+            bool hasUpgrades = bSpeed > 0.01f || bHp > 0.1f || bDmg > 0.1f || bCrit > 0.1f || bShield > 0.1f || bDmgRed > 0.001f || upg.dodgeCdReduction > 0.01f;
 
-            string loadoutSection = hasLoadout
-                ? $"\n\n<color=#4ADE80><b>» TAKILI ASKERİ MAĞAZA DONANIM BONUSLARI</b></color>\n" +
-                  $"  • <color=#7DD3FC>+{loadout.bonusSpeed:0.#} Hız</color> | <color=#4ADE80>+{loadout.bonusHp:0} HP</color> | <color=#F87171>+{loadout.bonusDamage:0} Dmg</color> | <color=#FACC15>+%{loadout.bonusCrit:0} Kritik</color> | <color=#38BDF8>+{loadout.bonusShield:0} Kalkan</color> | <color=#A3E635>-%{loadout.damageReductionPercent * 100f:0} Hasar Emilimi</color>"
-                : "";
+            string upgradeSection = hasUpgrades
+                ? $"\n\n<color=#4ADE80><b>» HANGAR YÜKSELTME BONUSLARI (H:{upg.speedLevel} • M:{upg.maneuverLevel} • Z:{upg.armorLevel} • A:{upg.firepowerLevel})</b></color>\n" +
+                  $"  • <color=#7DD3FC>+{bSpeed:0.#} Mach</color> | <color=#4ADE80>+{bHp:0} HP</color> | <color=#38BDF8>+{bShield:0} Kalkan</color> | <color=#F87171>+{bDmg:0.#} Namlu Dmg</color> | <color=#FACC15>+%{bCrit:0} Kritik</color> | <color=#A3E635>-%{bDmgRed * 100f:0.#} Zırh Emilimi</color>"
+                : "\n\n<color=#94A3B8><i>Aşağıdaki Hız, Manevra, Zırh ve Ateş Gücü butonlarıyla bu uçağı 10. seviyeye kadar geliştirebilirsin.</i></color>";
 
             _specsDetailsTMP.text =
                 $"<color=#00E5FF><b>» GÖVDE & ZIRH SİSTEMİ</b></color>\n" +
@@ -2574,8 +2765,10 @@ public class HangarUI : MonoBehaviour
                 $"  • <b>Mühimmat Salvosu:</b> <color=#E2E8F0>{data.ammoText}</color>\n\n" +
                 $"<color=#{ColorUtility.ToHtmlStringRGB(data.accentColor)}><b>» TAKTİK HARP ÜSTÜNLÜĞÜ</b></color>\n" +
                 $"  • <b>Operasyonel Rol:</b> <color=#FFFFFF>{data.perkText}</color>" +
-                loadoutSection;
+                upgradeSection;
         }
+
+        RefreshSpecsUpgradeButtons(hm, type);
 
         if (_specsModalBoxBg != null)
             _specsModalBoxBg.sprite = MainMenuManager.GetHudSprite("hud_panel_frame", data.accentColor, new Color(0.03f, 0.06f, 0.12f, 0.98f), false);
@@ -2593,6 +2786,8 @@ public class HangarUI : MonoBehaviour
     public void OpenDroneSpecsModal(DroneCompanion.DroneType type)
     {
         EnsureSpecsModal();
+        if (_specsUpgradeBarObj != null) _specsUpgradeBarObj.SetActive(false);
+        if (_specsGoldTMP != null) _specsGoldTMP.text = "";
         DroneSpecsData data = GetDroneSpecsData(type);
 
         if (_specsTitleTMP != null)

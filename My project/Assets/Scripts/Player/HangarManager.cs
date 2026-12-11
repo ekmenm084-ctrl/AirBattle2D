@@ -1498,6 +1498,108 @@ public class HangarManager : MonoBehaviour
         return reward;
     }
 
+    // ==========================================
+    // UÇAK BAŞINA 10 SEVİYELİ HANGAR YÜKSELTME SİSTEMİ
+    // (Hız, Manevra, Zırh, Ateş Gücü — Her uçak ayrı ayrı 0..10 seviye geliştirilebilir)
+    // ==========================================
+    public enum AircraftUpgradeStat
+    {
+        Speed = 0,
+        Maneuver = 1,
+        Armor = 2,
+        Firepower = 3
+    }
+
+    public const int MAX_AIRCRAFT_UPGRADE_LEVEL = 10;
+
+    public struct AircraftUpgradeBonuses
+    {
+        public int speedLevel;
+        public int maneuverLevel;
+        public int armorLevel;
+        public int firepowerLevel;
+
+        public float bonusSpeed;
+        public float dodgeCdReduction;
+        public float ultiBonusPercent;
+        public float bonusHp;
+        public float bonusShield;
+        public float damageReductionPercent;
+        public float bonusDamage;
+        public float bonusCrit;
+    }
+
+    public static string GetAircraftUpgradePrefKey(AircraftType type, AircraftUpgradeStat stat)
+    {
+        return $"AirBattle_PlaneUpg_{(int)type}_{(int)stat}";
+    }
+
+    public int GetAircraftUpgradeLevel(AircraftType type, AircraftUpgradeStat stat)
+    {
+        return Mathf.Clamp(ProfileManager.GetInt(GetAircraftUpgradePrefKey(type, stat), 0), 0, MAX_AIRCRAFT_UPGRADE_LEVEL);
+    }
+
+    public int GetAircraftUpgradeCost(AircraftType type, AircraftUpgradeStat stat)
+    {
+        int lvl = GetAircraftUpgradeLevel(type, stat);
+        if (lvl >= MAX_AIRCRAFT_UPGRADE_LEVEL) return 0;
+
+        int tier = Mathf.Clamp(GetAircraftBaseStats(type).tier, 1, 6);
+        int baseCost = tier switch
+        {
+            1 => 150,
+            2 => 280,
+            3 => 500,
+            4 => 900,
+            5 => 1500,
+            _ => 2400
+        };
+        float raw = baseCost * (1f + lvl * 0.55f);
+        return Mathf.Max(50, Mathf.RoundToInt(raw / 10f) * 10);
+    }
+
+    public AircraftUpgradeBonuses GetAircraftUpgradeBonuses(AircraftType type)
+    {
+        int tier = Mathf.Clamp(GetAircraftBaseStats(type).tier, 1, 6);
+        int spdLvl = GetAircraftUpgradeLevel(type, AircraftUpgradeStat.Speed);
+        int manLvl = GetAircraftUpgradeLevel(type, AircraftUpgradeStat.Maneuver);
+        int armLvl = GetAircraftUpgradeLevel(type, AircraftUpgradeStat.Armor);
+        int firLvl = GetAircraftUpgradeLevel(type, AircraftUpgradeStat.Firepower);
+
+        return new AircraftUpgradeBonuses
+        {
+            speedLevel = spdLvl,
+            maneuverLevel = manLvl,
+            armorLevel = armLvl,
+            firepowerLevel = firLvl,
+
+            bonusSpeed = spdLvl * (0.28f + tier * 0.04f),
+            dodgeCdReduction = manLvl * 0.09f,
+            ultiBonusPercent = manLvl * 0.035f,
+            bonusHp = armLvl * (12f + tier * 4f),
+            bonusShield = armLvl * (4f + tier * 2f),
+            damageReductionPercent = armLvl * 0.012f,
+            bonusDamage = firLvl * (2.0f + tier * 0.6f),
+            bonusCrit = firLvl * 2.0f
+        };
+    }
+
+    public bool TryUpgradeAircraftStat(AircraftType type, AircraftUpgradeStat stat)
+    {
+        LoadHangarData();
+        if (!IsAircraftUnlocked(type)) return false;
+
+        int lvl = GetAircraftUpgradeLevel(type, stat);
+        if (lvl >= MAX_AIRCRAFT_UPGRADE_LEVEL) return false;
+
+        int cost = GetAircraftUpgradeCost(type, stat);
+        if (!SpendGold(cost)) return false;
+
+        ProfileManager.SetInt(GetAircraftUpgradePrefKey(type, stat), lvl + 1);
+        ProfileManager.Save();
+        return true;
+    }
+
     /// <summary>
     /// Seçili uçağın temel özelliklerini, kendine has özel yeteneğini ve kalıcı geliştirmelerini oyuncunun uçağına uygular.
     /// </summary>
@@ -1518,17 +1620,18 @@ public class HangarManager : MonoBehaviour
         int baseBullets = baseStats.bulletsPerShot;
         float baseCritPercent = baseStats.critChancePercent;
 
-        // Sandık kalıcı çip bonusları ve Askeri Mağaza donatım parçaları eklenir
+        // Sandık kalıcı çip bonusları, Hangar uçak yükseltmeleri (0..10 seviye) ve mevcut donatım bonusları eklenir
         MilitaryStoreManager.LoadoutStats loadout = default;
         if (MilitaryStoreManager.Instance != null || MilitaryStoreManager.EnsureInstance() != null)
         {
             loadout = MilitaryStoreManager.EnsureInstance().GetLoadoutStats(activeAircraft);
         }
+        AircraftUpgradeBonuses planeUpg = GetAircraftUpgradeBonuses(activeAircraft);
 
-        float finalHp = baseHp + chipBonusHealth + loadout.bonusHp;
-        float finalSpd = baseSpd + loadout.bonusSpeed;
-        float finalDmg = baseDmg + chipBonusDamage + loadout.bonusDamage;
-        float finalCritPercent = baseCritPercent + loadout.bonusCrit;
+        float finalHp = baseHp + chipBonusHealth + loadout.bonusHp + planeUpg.bonusHp;
+        float finalSpd = baseSpd + loadout.bonusSpeed + planeUpg.bonusSpeed;
+        float finalDmg = baseDmg + chipBonusDamage + loadout.bonusDamage + planeUpg.bonusDamage;
+        float finalCritPercent = baseCritPercent + loadout.bonusCrit + planeUpg.bonusCrit;
         float finalFireRate = baseStats.fireRate;
 
         // TEK KULLANIMLIK 6. NESİL SÜPER AVCI SORTİSİ KONTROLÜ (Sadece gerçek savaş başladığında uygulanır)
@@ -1549,7 +1652,7 @@ public class HangarManager : MonoBehaviour
 
         if (health != null)
         {
-            health.damageReductionPercent = Mathf.Clamp(baseStats.damageReduction + loadout.damageReductionPercent, 0f, 0.60f);
+            health.damageReductionPercent = Mathf.Clamp(baseStats.damageReduction + loadout.damageReductionPercent + planeUpg.damageReductionPercent, 0f, 0.65f);
             health.ResetHealth(finalHp);
         }
 
@@ -1563,8 +1666,8 @@ public class HangarManager : MonoBehaviour
             shooter.criticalChance = Mathf.Clamp(finalCritPercent / 100f, 0f, 0.85f);
         }
 
-        // Uçağın kendi başlangıç kalkanı (F-35: +60 HP, KAAN: +100 HP) + Askeri Zırh / EW Kalkanı Uygula
-        float totalStartingShield = baseStats.startingShield + loadout.bonusShield;
+        // Uçağın kendi başlangıç kalkanı (F-35: +60 HP, KAAN: +100 HP) + Zırh Yükseltme Kalkanı Uygula
+        float totalStartingShield = baseStats.startingShield + loadout.bonusShield + planeUpg.bonusShield;
         if (totalStartingShield > 0f)
         {
             PlayerUpgradeManager.EnsureInstance()?.GrantShield(totalStartingShield);
@@ -1580,8 +1683,8 @@ public class HangarManager : MonoBehaviour
         if (maneuvers == null) maneuvers = PlayerCombatManeuvers.Instance;
         if (maneuvers != null)
         {
-            maneuvers.dodgeCooldown = Mathf.Max(0.95f, baseStats.dodgeCooldown - loadout.dodgeCdReduction);
-            maneuvers.ultiChargeMultiplier = 1.0f + baseStats.ultiChargeBonus + loadout.ultiBonusPercent;
+            maneuvers.dodgeCooldown = Mathf.Max(0.85f, baseStats.dodgeCooldown - loadout.dodgeCdReduction - planeUpg.dodgeCdReduction);
+            maneuvers.ultiChargeMultiplier = 1.0f + baseStats.ultiChargeBonus + loadout.ultiBonusPercent + planeUpg.ultiBonusPercent;
         }
 
         // Uçağa özel Güdümlü Füze Dolum Süresi (F-35 ve KAAN daha hızlı füze kilitler)

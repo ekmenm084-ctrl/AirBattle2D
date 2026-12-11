@@ -1152,14 +1152,12 @@ public class MainMenuManager : MonoBehaviour
         _hangarButton = hObj.GetComponent<Button>() ?? hObj.AddComponent<Button>();
         FormatPixelExactButton(_hangarButton, new Vector2(-472.2f, 4.5f), new Vector2(512.0f, 106.0f), new Color(0.28f, 0.62f, 1f, 0.16f), new Color(0.28f, 0.62f, 1f, 0.35f), OpenHangarPanel);
 
-        // 3. MAĞAZA (Savaş jetleri, silahlar, donanım, kredi paketleri ve ikmal sandıkları)
+        // 3. MAĞAZA menüsü kaldırıldı — eski buton nesnesi varsa kesinlikle gizle
         Transform mBtn = mainPanel?.transform.Find("MilitaryStoreButton");
-        GameObject mObj = mBtn != null ? mBtn.gameObject : new GameObject("MilitaryStoreButton", typeof(RectTransform));
-        mObj.transform.SetParent(mainPanel.transform, false);
-        _militaryStoreButton = mObj.GetComponent<Button>() ?? mObj.AddComponent<Button>();
-        FormatPixelExactButton(_militaryStoreButton, new Vector2(-472.2f, -118.1f), new Vector2(512.0f, 108.0f), new Color(0.12f, 0.85f, 0.92f, 0.16f), new Color(0.12f, 0.85f, 0.92f, 0.35f), OpenStorePanel);
+        if (mBtn != null) mBtn.gameObject.SetActive(false);
+        _militaryStoreButton = null;
 
-        // 4. AYARLAR (Kokpit sistemleri, ses kalibrasyonu, zorluk dereceleri)
+        // 4. AYARLAR (Mağaza kaldırıldığı için 3. sıraya taşındı: y = -118.1f)
         if (settingsButton == null && mainPanel != null)
         {
             Transform sBtn = mainPanel.transform.Find("SettingsButton") ?? mainPanel.transform.Find("settingsButton");
@@ -1171,15 +1169,15 @@ public class MainMenuManager : MonoBehaviour
             sObj.transform.SetParent(mainPanel.transform, false);
             settingsButton = sObj.AddComponent<Button>();
         }
-        FormatPixelExactButton(settingsButton, new Vector2(-472.2f, -238.4f), new Vector2(512.0f, 108.0f), new Color(0.50f, 0.60f, 0.72f, 0.16f), new Color(0.50f, 0.60f, 0.72f, 0.35f), OpenSettingsPanel);
+        FormatPixelExactButton(settingsButton, new Vector2(-472.2f, -118.1f), new Vector2(512.0f, 108.0f), new Color(0.50f, 0.60f, 0.72f, 0.16f), new Color(0.50f, 0.60f, 0.72f, 0.35f), OpenSettingsPanel);
 
-        // 5. MODLAR (AYARLAR butonunun hemen altında, arka plan görselindeki MODLAR kartına piksel piksel oturan şeffaf etkileşimli buton)
+        // 5. MODLAR (AYARLAR butonunun hemen altında, 4. sırada: y = -238.4f)
         Transform mModesBtn = mainPanel?.transform.Find("ModesButton") ?? mainPanel?.transform.Find("ModesButon");
         GameObject mModesObj = mModesBtn != null ? mModesBtn.gameObject : new GameObject("ModesButton", typeof(RectTransform));
         mModesObj.transform.SetParent(mainPanel.transform, false);
         mModesObj.SetActive(true);
         modesButton = mModesObj.GetComponent<Button>() ?? mModesObj.AddComponent<Button>();
-        FormatPixelExactButton(modesButton, new Vector2(-472.2f, -360.0f), new Vector2(512.0f, 108.0f), new Color(0f, 0.85f, 1f, 0.16f), new Color(0f, 0.85f, 1f, 0.35f), OpenModesPanel);
+        FormatPixelExactButton(modesButton, new Vector2(-472.2f, -238.4f), new Vector2(512.0f, 108.0f), new Color(0f, 0.85f, 1f, 0.16f), new Color(0f, 0.85f, 1f, 0.35f), OpenModesPanel);
 
         // 5. Profil Tetikleyici Buton (Sol Üst Köşe - Pilot Kimlik Kartı & Hizmet Belgesi Modalı)
         Transform profBtn = mainPanel?.transform.Find("ProfileClickTrigger");
@@ -1277,21 +1275,8 @@ public class MainMenuManager : MonoBehaviour
 
     public void OpenStorePanel()
     {
-        if (mainPanel != null) mainPanel.SetActive(false);
-        if (modesPanel != null) modesPanel.SetActive(false);
-        if (settingsPanel != null) settingsPanel.SetActive(false);
-        if (_titleObject != null) _titleObject.SetActive(false);
-        if (backgroundImage != null) backgroundImage.enabled = true;
-
-        PlayerProfileUI.Instance?.HideMenuStatusBar();
-
-        if (HangarUI.Instance != null) HangarUI.Instance.CloseDirectly();
-        if (CratesUI.Instance != null) CratesUI.Instance.CloseDirectly();
-        if (InventoryUI.Instance != null) InventoryUI.Instance.CloseDirectly();
-        if (LeaderboardUI.Instance != null) LeaderboardUI.Instance.CloseDirectly();
-        if (DailyOpsUI.Instance != null) DailyOpsUI.Instance.CloseDirectly();
-
-        MilitaryStoreUI.EnsureUI()?.OpenStore();
+        // Mağaza menüsü kaldırıldı — uçak yükseltmeleri artık Hangar -> Teknik Özellikler ekranından yapılır
+        OpenHangarPanel();
     }
 
     public void OpenCratesPanel()
