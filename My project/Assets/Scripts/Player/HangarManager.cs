@@ -199,6 +199,22 @@ public class HangarManager : MonoBehaviour
             }
         }
 
+        // Mevcut sahip olunan tüm droneların canlarını tek seferlik %50 artırılmış yeni kademe değerlerine ölçekle
+        const string PREF_DRONE_HP_BOOST50 = "AirBattle_Drone_HP_Boost50_V1";
+        if (ProfileManager.GetInt(PREF_DRONE_HP_BOOST50, 0) == 0)
+        {
+            ProfileManager.SetInt(PREF_DRONE_HP_BOOST50, 1);
+            for (int d = 1; d <= 5; d++)
+            {
+                float savedHp = ProfileManager.GetFloat(PREF_DRONE_HP_PREFIX + d, 0f);
+                if (savedHp > 0f)
+                {
+                    float newMax = GetDroneMaxHealth((DroneCompanion.DroneType)d);
+                    ProfileManager.SetFloat(PREF_DRONE_HP_PREFIX + d, Mathf.Min(newMax, Mathf.Round(savedHp * 1.5f)));
+                }
+            }
+        }
+
         // Seviye şartı karşılanmayan veya canı bitmiş drone takılı kalamaz
         if (leftDroneType != DroneCompanion.DroneType.None && !IsDroneUnlocked(leftDroneType))
         {
@@ -1075,12 +1091,12 @@ public class HangarManager : MonoBehaviour
     {
         return type switch
         {
-            DroneCompanion.DroneType.MK1_Scout       => 90f,
-            DroneCompanion.DroneType.MK2_Interceptor => 150f,
-            DroneCompanion.DroneType.MK3_Striker     => 240f,
-            DroneCompanion.DroneType.MK4_Missile     => 340f,
-            DroneCompanion.DroneType.MK5_TitanAegis  => 500f,
-            _ => 100f
+            DroneCompanion.DroneType.MK1_Scout       => 135f,
+            DroneCompanion.DroneType.MK2_Interceptor => 225f,
+            DroneCompanion.DroneType.MK3_Striker     => 360f,
+            DroneCompanion.DroneType.MK4_Missile     => 510f,
+            DroneCompanion.DroneType.MK5_TitanAegis  => 750f,
+            _ => 150f
         };
     }
 
@@ -1340,13 +1356,13 @@ public class HangarManager : MonoBehaviour
             }
             else
             {
-                // ÖDÜL 3: 26.000 - 30.000 Altınlık En Pahalı ve Nadir Askeri Parça
+                // ÖDÜL 3: 25.000 - 30.000 Altınlık En Pahalı ve Nadir Askeri Parça
                 string[] highTierParts = {
                     "air_kaan_graphene",      // 30.000G
-                    "ew_kaan_cyber_suite",   // 28.000G
-                    "eng_kaan_adaptive",     // 26.000G
-                    "radar_aselsan_murad",   // 25.000G
-                    "eng_al41_3dtvc"         // 10.500G
+                    "ew_kaan_cyber_suite",    // 28.000G
+                    "eng_kaan_adaptive",      // 26.000G
+                    "rad_murad_quantum",      // 25.000G
+                    "eng_al41_3dtvc"          // 10.500G
                 };
 
                 string awardedPartId = highTierParts[0];
@@ -1363,8 +1379,9 @@ public class HangarManager : MonoBehaviour
                 store?.UnlockPartDirectly(awardedPartId);
 
                 string pName = partObj != null ? partObj.name : "KAAN Grafen Kompozit Zırh";
+                int pVal = partObj != null ? partObj.price : 30000;
                 reward.title = "[EFSANEVİ] ASKERİ PARÇA HEDİYESİ!";
-                reward.description = $"{pName} (Değer: 30.000 Altın) envanterinize kalıcı olarak eklendi!";
+                reward.description = $"{pName} (Değer: {pVal:N0} Altın) envanterinize kalıcı olarak eklendi!";
                 reward.rarityColorHex = "#FFA500";
             }
         }
@@ -1437,11 +1454,11 @@ public class HangarManager : MonoBehaviour
             }
             else if (roll < 0.70f)
             {
-                // 1.800 - 2.000 Altınlık Donatım Parçası
+                // 1.800 - 2.200 Altınlık Donatım Parçası
                 string[] lowTierParts = {
                     "eng_tf34_turbofan",    // 1.800G
                     "ew_alq131_pod",        // 1.900G
-                    "air_titanium_tub"      // 2.000G
+                    "air_a10_bathtub"       // 2.200G
                 };
                 string awardedPartId = lowTierParts[UnityEngine.Random.Range(0, lowTierParts.Length)];
                 foreach (var pid in lowTierParts)

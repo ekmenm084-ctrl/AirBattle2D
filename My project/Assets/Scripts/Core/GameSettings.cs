@@ -78,6 +78,8 @@ public static class GameSettings
 
     public static void SetCockpitTheme(CockpitTheme theme)
     {
+        // Radar Yeşili seçeneği kaldırıldı -> Siber Mavi'ye yönlendir
+        if (theme == CockpitTheme.RadarGreen) theme = CockpitTheme.CyberBlue;
         SelectedCockpitTheme = theme;
         PlayerPrefs.SetInt("GameSettings_CockpitTheme", (int)theme);
         PlayerPrefs.Save();
@@ -87,8 +89,7 @@ public static class GameSettings
 
     public static void CycleCockpitTheme()
     {
-        int next = ((int)SelectedCockpitTheme + 1) % 3;
-        SetCockpitTheme((CockpitTheme)next);
+        SetCockpitTheme(SelectedCockpitTheme == CockpitTheme.StealthGold ? CockpitTheme.CyberBlue : CockpitTheme.StealthGold);
     }
 
     public static void LoadSettings()
@@ -98,7 +99,7 @@ public static class GameSettings
         SelectedControl = (ControlType)PlayerPrefs.GetInt("GameSettings_ControlType", (int)ControlType.Arrows);
 
         int rawTheme = PlayerPrefs.GetInt("GameSettings_CockpitTheme", (int)CockpitTheme.CyberBlue);
-        if (rawTheme < 0 || rawTheme > 2) rawTheme = (int)CockpitTheme.CyberBlue;
+        if (rawTheme < 0 || rawTheme > 2 || rawTheme == (int)CockpitTheme.RadarGreen) rawTheme = (int)CockpitTheme.CyberBlue;
         SelectedCockpitTheme = (CockpitTheme)rawTheme;
     }
 

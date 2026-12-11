@@ -144,13 +144,23 @@ public class HomingMissile : MonoBehaviour
         _rb.linearVelocity = Vector2.Lerp(_rb.linearVelocity, forwardVelocity, Time.deltaTime * 14f);
     }
 
+    private bool IsOwnedByPlayer1()
+    {
+        if (owner == null) return true;
+        PlaneController pc = owner.GetComponent<PlaneController>();
+        if (pc != null) return pc.isPlayer1;
+        DroneCompanion dc = owner.GetComponent<DroneCompanion>();
+        if (dc != null) return true;
+        return false;
+    }
+
     private void FindNearestTarget()
     {
         var planes = FindObjectsOfType<PlaneController>();
         float closestDist = Mathf.Infinity;
         Transform closest = null;
         Rigidbody2D closestRb = null;
-        bool ownerIsP1 = (owner != null && owner.GetComponent<PlaneController>()?.isPlayer1 == true);
+        bool ownerIsP1 = IsOwnedByPlayer1();
 
         foreach (var p in planes)
         {
@@ -173,8 +183,8 @@ public class HomingMissile : MonoBehaviour
             }
         }
 
-        // Swarm Düşmanları da hedef alabilir
-        if (closest == null)
+        // Yalnızca Oyuncu 1'in füzeleri Swarm Düşmanları hedef alabilir
+        if (closest == null && ownerIsP1)
         {
             var swarms = FindObjectsOfType<SwarmEnemy>();
             foreach (var s in swarms)
@@ -202,9 +212,12 @@ public class HomingMissile : MonoBehaviour
 
     private void TriggerDirectHit(GameObject hitObj)
     {
+        bool ownerIsP1 = IsOwnedByPlayer1();
+
         SwarmEnemy swarm = hitObj.GetComponent<SwarmEnemy>();
         if (swarm != null && swarm.gameObject != owner)
         {
+            if (!ownerIsP1) return;
             swarm.TakeDamage(damage, true, transform.position);
             Detonate();
             return;
@@ -213,6 +226,9 @@ public class HomingMissile : MonoBehaviour
         PlaneHealth health = hitObj.GetComponent<PlaneHealth>();
         if (health != null && hitObj != owner)
         {
+            PlaneController hitPc = hitObj.GetComponent<PlaneController>();
+            if (hitPc != null && hitPc.isPlayer1 == ownerIsP1) return;
+
             health.TakeDamage(damage, true, transform.position);
             Detonate();
             return;
@@ -221,6 +237,7 @@ public class HomingMissile : MonoBehaviour
         BossPatternController boss = hitObj.GetComponent<BossPatternController>();
         if (boss != null && hitObj != owner)
         {
+            if (!ownerIsP1) return;
             PlaneHealth bHealth = boss.GetComponent<PlaneHealth>();
             if (bHealth != null)
             {

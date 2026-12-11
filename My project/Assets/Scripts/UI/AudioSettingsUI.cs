@@ -83,11 +83,13 @@ public class AudioSettingsUI : MonoBehaviour
     private void Update()
     {
         // Ana menü veya alt menüler açıkken durdurma butonunu gizle, sadece savaşta sağ üstte göster
-        MainMenuManager menu = FindObjectOfType<MainMenuManager>();
-        bool isMenuOpen = (menu != null && menu.gameObject.activeInHierarchy) ||
+        MainMenuManager menu = MainMenuManager.GetCached();
+        bool isMenuOpen = (menu != null && (menu.gameObject.activeInHierarchy || menu.IsAnyMenuPanelOpen())) ||
                           (HangarUI.Instance != null && HangarUI.Instance.gameObject.activeInHierarchy) ||
+                          (MilitaryStoreUI.Instance != null && MilitaryStoreUI.Instance.gameObject.activeInHierarchy) ||
                           (CratesUI.Instance != null && CratesUI.Instance.gameObject.activeInHierarchy) ||
                           (InventoryUI.Instance != null && InventoryUI.Instance.gameObject.activeInHierarchy) ||
+                          (LeaderboardUI.Instance != null && LeaderboardUI.Instance.IsOpen) ||
                           (DailyOpsUI.Instance != null && DailyOpsUI.Instance.gameObject.activeInHierarchy);
 
         if (soundButtonObj != null)
@@ -477,7 +479,7 @@ public class AudioSettingsUI : MonoBehaviour
 
         // Üst Başlık
         CreatePortraitLabel(cardObj.transform, "HeaderTitle", "<b>OYUN DURAKLATILDI</b>", new Vector2(0f, -32f), new Vector2(780f, 46f), 34f, Color.white, TextAlignmentOptions.Center, 2.2f);
-        CreatePortraitLabel(cardObj.transform, "HeaderSub", "2 OYUNCULU DÜELLO  •  SİSTEM AYARLARI", new Vector2(0f, -80f), new Vector2(780f, 26f), 16f, new Color(0.28f, 0.85f, 1f, 0.95f), TextAlignmentOptions.Center, 1.8f);
+        CreatePortraitLabel(cardObj.transform, "HeaderSub", "İKİLİ TAKTİK DÜELLO  •  SİSTEM AYARLARI", new Vector2(0f, -80f), new Vector2(780f, 26f), 16f, new Color(0.28f, 0.85f, 1f, 0.95f), TextAlignmentOptions.Center, 1.8f);
 
         // 1. Savaş Müziği Kutusu
         _pMusicSlider = CreatePortraitVolumeBox(cardObj.transform, "PortraitMusicBox", "SAVAŞ MÜZİĞİ", -128f, isMusic: true, out _pMusicValTMP);

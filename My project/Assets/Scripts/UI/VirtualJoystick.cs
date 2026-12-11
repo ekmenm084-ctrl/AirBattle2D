@@ -31,7 +31,7 @@ public class VirtualJoystick : MonoBehaviour, IPointerDownHandler, IDragHandler,
 
     public Vector2 InputDirection { get; private set; }
 
-    private float _radius = 150f;
+    private float _radius = 170f;
     private Image _bgImage;
     private Image _handleImage;
     private RectTransform _touchZoneRt;
@@ -47,7 +47,7 @@ public class VirtualJoystick : MonoBehaviour, IPointerDownHandler, IDragHandler,
         if (background == null)
             background = GetComponent<RectTransform>();
 
-        _radius = 150f;
+        _radius = 170f;
         EnsureCanvasGroup();
     }
 
@@ -193,7 +193,7 @@ public class VirtualJoystick : MonoBehaviour, IPointerDownHandler, IDragHandler,
                     background.anchorMin = new Vector2(0f, 0f);
                     background.anchorMax = new Vector2(0f, 0f);
                     background.pivot = new Vector2(0.5f, 0.5f);
-                    background.anchoredPosition = portraitDuel ? new Vector2(148f, 148f) : new Vector2(182f, 180f);
+                    background.anchoredPosition = portraitDuel ? new Vector2(182f, 162f) : new Vector2(242f, 202f);
                     background.localEulerAngles = Vector3.zero;
                 }
                 else
@@ -201,13 +201,13 @@ public class VirtualJoystick : MonoBehaviour, IPointerDownHandler, IDragHandler,
                     background.anchorMin = new Vector2(1f, 1f);
                     background.anchorMax = new Vector2(1f, 1f);
                     background.pivot = new Vector2(0.5f, 0.5f);
-                    background.anchoredPosition = portraitDuel ? new Vector2(-148f, -148f) : new Vector2(-182f, -210f);
+                    background.anchoredPosition = portraitDuel ? new Vector2(-182f, -162f) : new Vector2(-210f, -210f);
                     background.localEulerAngles = new Vector3(0f, 0f, 180f);
                 }
             }
 
-            background.sizeDelta = portraitDuel ? new Vector2(246f, 246f) : new Vector2(330f, 330f);
-            _radius = portraitDuel ? 112f : 150f;
+            background.sizeDelta = portraitDuel ? new Vector2(276f, 276f) : new Vector2(372f, 372f);
+            _radius = portraitDuel ? 126f : 170f;
 
             // Genişletilmiş görünmez dokunma alanı (köşe boşlukları ve çevre taşmalarını eksiksiz yakalar: 490x450)
             EnsureExpandedTouchZone();
@@ -239,7 +239,7 @@ public class VirtualJoystick : MonoBehaviour, IPointerDownHandler, IDragHandler,
 
         if (handle != null)
         {
-            handle.sizeDelta = portraitDuel ? new Vector2(104f, 104f) : new Vector2(138f, 138f);
+            handle.sizeDelta = portraitDuel ? new Vector2(118f, 118f) : new Vector2(156f, 156f);
             handle.anchoredPosition = Vector2.zero;
 
             _handleImage = handle.GetComponent<Image>();
@@ -315,7 +315,7 @@ public class VirtualJoystick : MonoBehaviour, IPointerDownHandler, IDragHandler,
         _touchZoneRt.anchorMax = new Vector2(0.5f, 0.5f);
         _touchZoneRt.pivot = new Vector2(0.5f, 0.5f);
         _touchZoneRt.anchoredPosition = portraitDuel ? new Vector2(46f, 32f) : new Vector2(68f, 50f);
-        _touchZoneRt.sizeDelta = portraitDuel ? new Vector2(390f, 340f) : new Vector2(500f, 460f);
+        _touchZoneRt.sizeDelta = portraitDuel ? new Vector2(425f, 375f) : new Vector2(545f, 500f);
 
         Image zoneImg = zoneObj.GetComponent<Image>() ?? zoneObj.AddComponent<Image>();
         zoneImg.sprite = null;

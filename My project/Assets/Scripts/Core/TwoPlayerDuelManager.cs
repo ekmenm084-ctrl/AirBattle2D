@@ -88,6 +88,8 @@ public class TwoPlayerDuelManager : MonoBehaviour
     {
         StopAllCoroutines();
         CleanStrayObjects();
+        DroneManager.EnsureInstance()?.ClearDrones();
+        PlayerUpgradeManager.Instance?.ResetUpgrades();
 
         p1Score = 0;
         p2Score = 0;
@@ -135,22 +137,43 @@ public class TwoPlayerDuelManager : MonoBehaviour
         var ps = ph.GetComponent<PlaneShooter>();
         var sr = ph.GetComponent<SpriteRenderer>();
 
-        // 1. Oyuncunun Hangarda seçtiği aktif uçak modelinin tüm özelliklerini (Sprite, Can, Hız, Namlu Hasarı, Çoklu Mermi) her iki uçağa da uygula!
-        if (HangarManager.Instance != null && pc != null)
+        // 1. Oyuncunun Hangarda seçtiği aktif uçak modelinin saf temel özelliklerini her iki uçağa da %100 adil şekilde uygula!
+        HangarManager hm = HangarManager.EnsureInstance();
+        HangarManager.AircraftType activeType = hm != null ? hm.activeAircraft : HangarManager.AircraftType.F16Viper;
+        HangarManager.AircraftCombatStats stats = HangarManager.GetAircraftBaseStats(activeType);
+        Sprite jetSpr = HangarManager.GetAircraftSprite(activeType);
+
+        if (pc != null)
         {
-            HangarManager.Instance.ApplyActiveAircraftStats(pc, isActualCombatStart: false);
+            pc.moveSpeed = stats.baseSpeed;
         }
 
-        // 2. Can değerini kesin olarak uçağın gerçek canına eşitle
-        float targetHp = (ph.maxHealth > 10f) ? ph.maxHealth : 100f;
-        ph.ResetHealth(targetHp);
+        ph.damageReductionPercent = Mathf.Clamp(stats.damageReduction, 0f, 0.60f);
+        ph.ResetHealth(Mathf.Max(100f, stats.baseHp));
 
-        // 3. Manevra bileşenini garanti et (Akrobatik Kaçış / Fıçı Tono)
+        if (ps != null)
+        {
+            ps.SetUltimateBoost(false);
+            ps.aircraftType = activeType;
+            ps.isEnemy = false;
+            ps.fireRate = stats.fireRate;
+            ps.bulletDamage = stats.bulletDamage;
+            ps.bulletsPerShot = stats.bulletsPerShot;
+            ps.criticalChance = Mathf.Clamp(stats.critChancePercent / 100f, 0f, 0.85f);
+        }
+
+        if (sr != null && jetSpr != null)
+        {
+            sr.sprite = jetSpr;
+        }
+
+        // 2. Manevra bileşenini garanti et (Akrobatik Kaçış / Fıçı Tono)
         var maneuvers = ph.GetComponent<PlayerCombatManeuvers>();
         if (maneuvers == null)
             maneuvers = ph.gameObject.AddComponent<PlayerCombatManeuvers>();
+        maneuvers.ResetForDuel();
 
-        // 4. Dikey (Portrait) 2 Kişilik VS başlangıç pozisyonları (kontrollerin önünde net görüş hattı: y = ±4.7f)
+        // 3. Dikey (Portrait) 2 Kişilik VS başlangıç pozisyonları (kontrollerin önünde net görüş hattı: y = ±4.7f)
         ph.transform.localScale = new Vector3(0.86f, 0.86f, 1f);
         if (isPlayer1)
         {
@@ -158,26 +181,16 @@ public class TwoPlayerDuelManager : MonoBehaviour
             if (pc != null) pc.SetFixedY(-4.7f);
             ph.transform.rotation = Quaternion.identity;
             if (sr != null) sr.color = Color.white;
-            if (ps != null)
-            {
-                ps.aircraftType = (HangarManager.Instance != null) ? HangarManager.Instance.activeAircraft : HangarManager.AircraftType.F16Viper;
-                ps.isEnemy = false;
-            }
         }
         else
         {
             ph.transform.position = new Vector3(0f, 4.7f, 0f);
             if (pc != null) pc.SetFixedY(4.7f);
             ph.transform.rotation = Quaternion.Euler(0f, 0f, 180f);
-            // P2 için kızıl/turuncu rakip yarış kamuflajı tonu ve Su-57 plazma mermisi
+            // P2 için kızıl/turuncu rakip yarış kamuflajı tonu (mermi hızı ve gücü P1 ile birebir aynı kalır)
             if (sr != null)
             {
                 sr.color = new Color(1f, 0.42f, 0.42f, 1f);
-            }
-            if (ps != null)
-            {
-                ps.aircraftType = HangarManager.AircraftType.Su57Felon;
-                ps.isEnemy = false;
             }
         }
     }
@@ -323,6 +336,10 @@ public class TwoPlayerDuelManager : MonoBehaviour
         // Hangar Altını Ödülü
         int goldPrize = 1500;
         HangarManager.EnsureInstance()?.AddGold(goldPrize);
+        if (GameManager.Instance != null)
+        {
+            GameManager.Instance.sessionGoldEarned += goldPrize;
+        }
 
         yield return new WaitForSeconds(2.8f);
 

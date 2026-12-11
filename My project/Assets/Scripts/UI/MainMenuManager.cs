@@ -218,8 +218,13 @@ public class MainMenuManager : MonoBehaviour
     private TextMeshProUGUI _dailyOpsRewardTextTMP;
     private Button _menuControlSchemeButton;
     private Button _cockpitThemeBlueBtn;
-    private Button _cockpitThemeGreenBtn;
     private Button _cockpitThemeGoldBtn;
+
+    private void OnEnable()
+    {
+        // Menü yeniden açıldığı ilk karede kontrolleri hemen gizle (throttle beklemeden)
+        _nextMenuHousekeepingTime = 0f;
+    }
 
     private void OnDestroy()
     {
@@ -494,6 +499,24 @@ public class MainMenuManager : MonoBehaviour
 
     private int _lastMenuScreenW = -1;
     private int _lastMenuScreenH = -1;
+    private float _nextMenuHousekeepingTime = 0f;
+    private static float _nextMenuLookupTime = 0f;
+
+    /// <summary>
+    /// Her karede FindObjectOfType<MainMenuManager>() taraması yapmak yerine önbellekli erişim.
+    /// Sahne yeniden yüklendiğinde Unity-null kontrolü ile otomatik yenilenir (saniyede en fazla 1 tarama).
+    /// </summary>
+    public static MainMenuManager GetCached()
+    {
+        if (Instance != null) return Instance;
+        if (Time.unscaledTime >= _nextMenuLookupTime)
+        {
+            _nextMenuLookupTime = Time.unscaledTime + 1f;
+            MainMenuManager found = FindObjectOfType<MainMenuManager>(true);
+            if (found != null) Instance = found;
+        }
+        return Instance;
+    }
 
     private void Update()
     {
@@ -504,6 +527,10 @@ public class MainMenuManager : MonoBehaviour
             _lastMenuScreenH = Screen.height;
             ApplyScreenOrientationAndCanvas(portraitDuel: false);
         }
+
+        // Performans: Dokunmatik kontrol gizleme (5 adet sahne taraması) artık her kare değil, 4 Hz'de çalışır
+        if (Time.unscaledTime < _nextMenuHousekeepingTime) return;
+        _nextMenuHousekeepingTime = Time.unscaledTime + 0.25f;
 
         // Menü aktifken oyun içi dokunmatik kontrollerin ve sinematik alt yazıların ekrana sızmasını kesin olarak engelle
         SetTouchControlsVisibility(false, false);
@@ -887,7 +914,7 @@ public class MainMenuManager : MonoBehaviour
 
         TextMeshProUGUI tmp = textObj.GetComponent<TextMeshProUGUI>() ?? textObj.AddComponent<TextMeshProUGUI>();
         tmp.font = GetTacticalFont();
-        tmp.text = "<b><color=#00E5FF>AIR</color> BATTLE</b>";
+        tmp.text = "<b><color=#00E5FF>SKYLINE</color> VANGUARD</b>";
         tmp.fontSize = 62f;
         tmp.fontStyle = FontStyles.Bold;
         tmp.characterSpacing = 3.6f;
@@ -1048,12 +1075,12 @@ public class MainMenuManager : MonoBehaviour
         bool isHardcore = (GameSettings.SelectedMode == GameSettings.GameMode.Hardcore);
         var activeCamp = StoryCampaignManager.CurrentCampaign;
 
-        string modeName = isOnline ? "2 OYUNCULU İT DALAŞI"
-            : isEndless ? "SONSUZ İT DALAŞI (Rekor: S)"
-            : isBossRush ? "BOSS RUSH (4 AS)"
-            : isBulletHell ? "MERMİ FIRTINASI"
-            : isTimeAttack ? "ZAMAN TAARRUZU"
-            : isHardcore ? "HARDCORE (1 CAN)"
+        string modeName = isOnline ? "İKİLİ TAKTİK DÜELLO"
+            : isEndless ? "SONSUZ HAVA HAREKÂTI"
+            : isBossRush ? "AS FİLOSU TAARRUZU"
+            : isBulletHell ? "YOĞUN ATEŞ HATTI"
+            : isTimeAttack ? "YILDIRIM ÖNLEME"
+            : isHardcore ? "DEMİR KANAT: TEK CAN"
             : activeCamp switch
             {
                 StoryCampaignManager.CampaignType.OperationBlackDawn => "BÖLÜM 1: KARA ŞAFAK",
@@ -1556,7 +1583,7 @@ public class MainMenuManager : MonoBehaviour
         if (MilitaryStoreUI.Instance != null && MilitaryStoreUI.Instance.gameObject.activeInHierarchy) return true;
         if (CratesUI.Instance != null && CratesUI.Instance.gameObject.activeInHierarchy) return true;
         if (InventoryUI.Instance != null && InventoryUI.Instance.gameObject.activeInHierarchy) return true;
-        if (LeaderboardUI.Instance != null && LeaderboardUI.Instance.gameObject.activeInHierarchy) return true;
+        if (LeaderboardUI.Instance != null && LeaderboardUI.Instance.IsOpen) return true;
         if (DailyOpsUI.Instance != null && DailyOpsUI.Instance.gameObject.activeInHierarchy) return true;
 
         if (!gameObject.activeInHierarchy) return false;
@@ -1599,7 +1626,7 @@ public class MainMenuManager : MonoBehaviour
 
         TextMeshProUGUI tmp = textObj.GetComponent<TextMeshProUGUI>() ?? textObj.AddComponent<TextMeshProUGUI>();
         tmp.font = GetTacticalFont();
-        tmp.text = "<b>AIR BATTLE</b>";
+        tmp.text = "<b>SKYLINE VANGUARD</b>";
         tmp.fontSize = 46f;
         tmp.characterSpacing = 3.0f;
         tmp.fontStyle = FontStyles.Bold;
@@ -1707,10 +1734,15 @@ public class MainMenuManager : MonoBehaviour
             Image mImg = modesPanel.GetComponent<Image>() ?? modesPanel.AddComponent<Image>();
             if (mImg != null)
             {
-                mImg.sprite = null;
-                mImg.color = new Color(0.03f, 0.06f, 0.10f, 0.90f);
+                // Modlar menüsü artık şeffaf değil: kendi tam ekran opak arka plan görseli + okunabilirlik karartması
+                Sprite modesBg = GetModesBgSprite();
+                mImg.sprite = modesBg;
+                mImg.type = Image.Type.Simple;
+                mImg.preserveAspect = false;
+                mImg.color = modesBg != null ? Color.white : new Color(0.03f, 0.06f, 0.10f, 1f);
                 mImg.raycastTarget = true;
             }
+            EnsureModesBackgroundDim();
             SetupModesHeader();
             SetupCampaignSelectionUI();
         }
@@ -1763,6 +1795,170 @@ public class MainMenuManager : MonoBehaviour
     }
 
     public static Sprite GetSettingsBgSprite() => LoadSettingsSpriteAsset(ref _settingsBgSprite, "settings_background", true);
+    private static Sprite _settingsBgV2Sprite;
+    private static Sprite _modesBgSprite;
+    public static Sprite GetSettingsBgV2Sprite() => LoadSettingsSpriteAsset(ref _settingsBgV2Sprite, "settings_bg_v2", true) ?? GetSettingsBgSprite();
+    public static Sprite GetModesBgSprite() => LoadSettingsSpriteAsset(ref _modesBgSprite, "modes_background", true);
+
+    private void EnsureModesBackgroundDim()
+    {
+        if (modesPanel == null) return;
+        Transform existing = modesPanel.transform.Find("ModesBgDim");
+        GameObject dimObj = existing != null ? existing.gameObject : new GameObject("ModesBgDim", typeof(RectTransform));
+        dimObj.transform.SetParent(modesPanel.transform, false);
+        dimObj.SetActive(true);
+        MakeFullScreenRect(dimObj.GetComponent<RectTransform>());
+        Image dimImg = dimObj.GetComponent<Image>() ?? dimObj.AddComponent<Image>();
+        dimImg.sprite = null;
+        dimImg.color = new Color(0.02f, 0.04f, 0.08f, 0.50f);
+        dimImg.raycastTarget = false;
+        dimObj.transform.SetAsFirstSibling();
+    }
+
+    // ==================== YENİ AYARLAR (KOKPİT SİSTEMLERİ) UI TASARIMI ====================
+    private static readonly Color SettingsCardFill = new Color(0.08f, 0.12f, 0.17f, 0.74f);
+    private static readonly Color SettingsCardBorder = new Color(0.42f, 0.54f, 0.66f, 0.55f);
+
+    private static GameObject EnsureNamedChild(Transform parent, string name)
+    {
+        Transform existing = parent.Find(name);
+        GameObject go = existing != null ? existing.gameObject : new GameObject(name, typeof(RectTransform));
+        go.transform.SetParent(parent, false);
+        go.SetActive(true);
+        return go;
+    }
+
+    private static Image CreateSettingsRect(Transform parent, string name, Vector2 center1080, Vector2 size1080, Color color)
+    {
+        GameObject go = EnsureNamedChild(parent, name);
+        HangarUI.SetNormalizedRect1080p(go.GetComponent<RectTransform>(), center1080, size1080);
+        Image img = go.GetComponent<Image>() ?? go.AddComponent<Image>();
+        img.sprite = null;
+        img.color = color;
+        img.raycastTarget = false;
+        return img;
+    }
+
+    private static Image CreateSettingsCard(Transform parent, string name, Vector2 center1080, Vector2 size1080)
+    {
+        Image img = CreateSettingsRect(parent, name, center1080, size1080, Color.white);
+        img.sprite = GetRoundedBoxSprite("settings_glass_card", SettingsCardFill, SettingsCardBorder, 10, 2);
+        img.type = Image.Type.Sliced;
+        return img;
+    }
+
+    private static TextMeshProUGUI CreateSettingsLabel(Transform parent, string name, Vector2 center1080, Vector2 size1080, string text, float fontSize, Color color, TextAlignmentOptions align)
+    {
+        GameObject go = EnsureNamedChild(parent, name);
+        HangarUI.SetNormalizedRect1080p(go.GetComponent<RectTransform>(), center1080, size1080);
+        TextMeshProUGUI tmp = go.GetComponent<TextMeshProUGUI>() ?? go.AddComponent<TextMeshProUGUI>();
+        tmp.font = GetTacticalFont();
+        tmp.text = text;
+        tmp.fontSize = fontSize;
+        tmp.enableAutoSizing = false;
+        tmp.fontStyle = FontStyles.Bold;
+        tmp.characterSpacing = 1.0f;
+        tmp.alignment = align;
+        tmp.color = color;
+        tmp.textWrappingMode = TextWrappingModes.NoWrap;
+        tmp.overflowMode = TextOverflowModes.Overflow;
+        tmp.raycastTarget = false;
+        return tmp;
+    }
+
+    // Sol hizalı bölüm başlığı + sağa uzanan ince ayırıcı çizgi (Referans: ZORLUK SEVİYESİ ———)
+    private static void CreateSettingsSectionHeader(Transform parent, string name, string title, float centerY1080, float lineStartPx)
+    {
+        const float leftPx = 229f;
+        const float rightPx = 1691f;
+        CreateSettingsLabel(parent, name + "_Label", new Vector2(leftPx + 260f - 960f, centerY1080), new Vector2(520f, 44f), title, 28f, Color.white, TextAlignmentOptions.MidlineLeft);
+        float lineW = rightPx - lineStartPx;
+        CreateSettingsRect(parent, name + "_Line", new Vector2(lineStartPx + lineW * 0.5f - 960f, centerY1080), new Vector2(lineW, 2f), new Color(0.62f, 0.72f, 0.82f, 0.40f));
+    }
+
+    private void BuildSettingsReferenceDecor()
+    {
+        if (settingsPanel == null) return;
+        GameObject decor = EnsureNamedChild(settingsPanel.transform, "SettingsDecorRoot");
+        MakeFullScreenRect(decor.GetComponent<RectTransform>());
+        decor.transform.SetAsFirstSibling();
+        Transform d = decor.transform;
+
+        // Başlık altı yatay ayırıcı çizgi
+        CreateSettingsRect(d, "HeaderLine", new Vector2(0f, 373f), new Vector2(1720f, 2f), new Color(0.55f, 0.75f, 0.90f, 0.30f));
+
+        // 4 köşe taktik HUD L-braketleri
+        Color bracket = new Color(0.78f, 0.88f, 0.96f, 0.55f);
+        float[] cxs = { -1f, 1f };
+        float[] cys = { 1f, -1f };
+        foreach (float sx in cxs)
+        {
+            foreach (float sy in cys)
+            {
+                string key = (sx < 0 ? "L" : "R") + (sy > 0 ? "T" : "B");
+                float cornerX = sx * (960f - 40f);
+                float cornerY = sy * (540f - 40f);
+                CreateSettingsRect(d, "Bracket_H_" + key, new Vector2(cornerX - sx * 35f, cornerY), new Vector2(70f, 3f), bracket);
+                CreateSettingsRect(d, "Bracket_V_" + key, new Vector2(cornerX, cornerY - sy * 35f), new Vector2(3f, 70f), bracket);
+            }
+        }
+
+        // Bölüm başlıkları
+        CreateSettingsSectionHeader(d, "SecDifficulty", "ZORLUK SEVİYESİ", 307f, 545f);
+        CreateSettingsSectionHeader(d, "SecControls", "UÇUŞ KONTROLLERİ", 128f, 612f);
+        CreateSettingsSectionHeader(d, "SecAudio", "SES SEVİYELERİ", -53f, 536f);
+
+        // Uçuş kontrolü satır kartı + ikon + başlık (sağdaki değiştirme butonu MenuControlSchemeButton'dır)
+        CreateSettingsCard(d, "ControlRowCard", new Vector2(0f, 46f), new Vector2(1462f, 97f));
+        Image icon = CreateSettingsRect(d, "ControlRowIcon", new Vector2(-672f, 46f), new Vector2(46f, 46f), Color.white);
+        icon.sprite = GetTacticalMenuIconSprite("gamepad", new Color(0.88f, 0.94f, 1f, 1f));
+        icon.preserveAspect = true;
+        CreateSettingsLabel(d, "ControlRowTitle", new Vector2(-385f, 46f), new Vector2(520f, 44f), "UÇUŞ KONTROLÜ", 28f, Color.white, TextAlignmentOptions.MidlineLeft);
+    }
+
+    private static TextMeshProUGUI FindPrimaryLabel(Button btn)
+    {
+        if (btn == null) return null;
+        foreach (var t in btn.GetComponentsInChildren<TextMeshProUGUI>(true))
+        {
+            if (t != null && t.gameObject.name != "ActiveBadge") return t;
+        }
+        return null;
+    }
+
+    private Button CreateSettingsIconButton(Transform parent, string name, Vector2 center1080, Vector2 size1080, string glyph)
+    {
+        GameObject go = EnsureNamedChild(parent, name);
+        HangarUI.SetNormalizedRect1080p(go.GetComponent<RectTransform>(), center1080, size1080);
+        Image img = go.GetComponent<Image>() ?? go.AddComponent<Image>();
+        img.sprite = GetRoundedBoxSprite("settings_icon_btn", new Color(0.08f, 0.12f, 0.17f, 0.92f), new Color(0.62f, 0.72f, 0.82f, 0.85f), 8, 2);
+        img.type = Image.Type.Sliced;
+        img.color = Color.white;
+        img.raycastTarget = true;
+        Button btn = go.GetComponent<Button>() ?? go.AddComponent<Button>();
+        btn.targetGraphic = img;
+        btn.navigation = new Navigation { mode = Navigation.Mode.None };
+        ColorBlock cb = btn.colors;
+        cb.normalColor = Color.white;
+        cb.highlightedColor = new Color(0.75f, 0.95f, 1f, 1f);
+        cb.pressedColor = new Color(0.45f, 0.80f, 1f, 1f);
+        cb.selectedColor = Color.white;
+        cb.fadeDuration = 0.08f;
+        btn.colors = cb;
+
+        GameObject tObj = EnsureNamedChild(go.transform, "Glyph");
+        RectTransform tRt = tObj.GetComponent<RectTransform>();
+        tRt.anchorMin = Vector2.zero; tRt.anchorMax = Vector2.one; tRt.offsetMin = Vector2.zero; tRt.offsetMax = new Vector2(0f, 2f);
+        TextMeshProUGUI tmp = tObj.GetComponent<TextMeshProUGUI>() ?? tObj.AddComponent<TextMeshProUGUI>();
+        tmp.font = GetTacticalFont();
+        tmp.text = glyph;
+        tmp.fontSize = 34f;
+        tmp.fontStyle = FontStyles.Bold;
+        tmp.alignment = TextAlignmentOptions.Center;
+        tmp.color = Color.white;
+        tmp.raycastTarget = false;
+        return btn;
+    }
     public static Sprite GetSettingsDiffInactiveSprite() => LoadSettingsSpriteAsset(ref _settingsDiffInactSprite, "settings_diff_inactive", false);
     public static Sprite GetSettingsDiffActiveSprite() => LoadSettingsSpriteAsset(ref _settingsDiffActSprite, "settings_diff_active", false);
     public static Sprite GetSettingsCtrlGoldSprite() => LoadSettingsSpriteAsset(ref _settingsCtrlGoldSprite, "settings_ctrl_gold", false);
@@ -1786,7 +1982,7 @@ public class MainMenuManager : MonoBehaviour
             Image sImg = settingsPanel.GetComponent<Image>() ?? settingsPanel.AddComponent<Image>();
             if (sImg != null)
             {
-                sImg.sprite = GetSettingsBgSprite();
+                sImg.sprite = GetSettingsBgV2Sprite();
                 sImg.type = Image.Type.Simple;
                 sImg.color = Color.white;
             }
@@ -1850,32 +2046,54 @@ public class MainMenuManager : MonoBehaviour
             if (oldSb != null) oldSb.gameObject.SetActive(false);
         }
 
-        if (easyButton != null)
+        // Yeni tasarım: başlık çizgisi, köşe braketleri, bölüm başlıkları ve kontrol satır kartı
+        BuildSettingsReferenceDecor();
+
+        // Yan yana 3 Zorluk Kartı (ACEMİ PİLOT / YÜZBAŞI / AS PİLOT)
+        Button[] diffBtns = { easyButton, normalButton, hardButton };
+        float[] diffXs = { -497.5f, 0f, 497.5f };
+        for (int i = 0; i < diffBtns.Length; i++)
         {
-            HangarUI.SetNormalizedRect1080p(easyButton.GetComponent<RectTransform>(), new Vector2(0.0f, 257.0f), new Vector2(854.0f, 78.0f));
-        }
-        if (normalButton != null)
-        {
-            HangarUI.SetNormalizedRect1080p(normalButton.GetComponent<RectTransform>(), new Vector2(0.0f, 161.5f), new Vector2(854.0f, 77.0f));
-        }
-        if (hardButton != null)
-        {
-            HangarUI.SetNormalizedRect1080p(hardButton.GetComponent<RectTransform>(), new Vector2(0.0f, 65.0f), new Vector2(854.0f, 78.0f));
+            if (diffBtns[i] == null) continue;
+            HangarUI.SetNormalizedRect1080p(diffBtns[i].GetComponent<RectTransform>(), new Vector2(diffXs[i], 227.0f), new Vector2(467.0f, 100.0f));
+            TextMeshProUGUI lbl = FindPrimaryLabel(diffBtns[i]);
+            if (lbl != null)
+            {
+                RectTransform lRt = lbl.GetComponent<RectTransform>();
+                lRt.anchorMin = Vector2.zero; lRt.anchorMax = Vector2.one;
+                lRt.offsetMin = new Vector2(8f, 6f); lRt.offsetMax = new Vector2(-8f, -6f);
+                lbl.enableAutoSizing = false;
+                lbl.textWrappingMode = TextWrappingModes.NoWrap;
+            }
         }
 
-        // 3. Sol Alt « GERİ DÖN Butonu
+        // Sol Alt « GERİ DÖN Butonu (kompakt cam buton)
         if (backFromSettingsButton != null)
         {
+            backFromSettingsButton.gameObject.SetActive(true);
             RectTransform bRt = backFromSettingsButton.GetComponent<RectTransform>();
-            HangarUI.SetNormalizedRect1080p(bRt, new Vector2(-684.0f, -459.0f), new Vector2(316.0f, 70.0f));
-            Image bImg = backFromSettingsButton.GetComponent<Image>();
-            if (bImg != null)
+            HangarUI.SetNormalizedRect1080p(bRt, new Vector2(-623.5f, -490.0f), new Vector2(215.0f, 52.0f));
+            Image bImg = backFromSettingsButton.GetComponent<Image>() ?? backFromSettingsButton.gameObject.AddComponent<Image>();
+            bImg.sprite = GetRoundedBoxSprite("settings_back_btn", new Color(0.08f, 0.12f, 0.17f, 0.82f), new Color(0.62f, 0.72f, 0.82f, 0.75f), 8, 2);
+            bImg.type = Image.Type.Sliced;
+            bImg.color = Color.white;
+            bImg.raycastTarget = true;
+            backFromSettingsButton.targetGraphic = bImg;
+            TextMeshProUGUI bTmp = FindPrimaryLabel(backFromSettingsButton);
+            if (bTmp != null)
             {
-                bImg.sprite = null;
-                bImg.color = new Color(1f, 1f, 1f, 0.01f);
+                bTmp.gameObject.SetActive(true);
+                RectTransform btRt = bTmp.GetComponent<RectTransform>();
+                btRt.anchorMin = Vector2.zero; btRt.anchorMax = Vector2.one;
+                btRt.offsetMin = Vector2.zero; btRt.offsetMax = Vector2.zero;
+                bTmp.font = GetTacticalFont();
+                bTmp.enableAutoSizing = false;
+                bTmp.text = "<b>« GERİ DÖN</b>";
+                bTmp.fontSize = 22f;
+                bTmp.characterSpacing = 1.0f;
+                bTmp.alignment = TextAlignmentOptions.Center;
+                bTmp.color = new Color(0.90f, 0.94f, 0.98f, 1f);
             }
-            TextMeshProUGUI bTmp = backFromSettingsButton.GetComponentInChildren<TextMeshProUGUI>();
-            if (bTmp != null) bTmp.text = "";
             backFromSettingsButton.onClick.RemoveAllListeners();
             backFromSettingsButton.onClick.AddListener(OpenMainPanel);
         }
@@ -1894,8 +2112,8 @@ public class MainMenuManager : MonoBehaviour
             btnObj.transform.SetParent(settingsPanel.transform, false);
 
             Image img = btnObj.AddComponent<Image>();
-            img.sprite = GetSettingsCtrlGoldSprite();
-            img.type = Image.Type.Simple;
+            img.sprite = GetRoundedBoxSprite("settings_ctrl_toggle", new Color(0.05f, 0.14f, 0.20f, 0.86f), new Color(0.35f, 0.85f, 1.00f, 0.95f), 10, 2);
+            img.type = Image.Type.Sliced;
             img.color = Color.white;
 
             _menuControlSchemeButton = btnObj.AddComponent<Button>();
@@ -1925,7 +2143,14 @@ public class MainMenuManager : MonoBehaviour
             _menuControlSchemeButton = btnObj.GetComponent<Button>();
         }
 
-        HangarUI.SetNormalizedRect1080p(btnObj.GetComponent<RectTransform>(), new Vector2(0.0f, -39.5f), new Vector2(854.0f, 97.0f));
+        HangarUI.SetNormalizedRect1080p(btnObj.GetComponent<RectTransform>(), new Vector2(434.0f, 46.0f), new Vector2(590.0f, 84.0f));
+        TextMeshProUGUI ctrlTmp = btnObj.GetComponentInChildren<TextMeshProUGUI>(true);
+        if (ctrlTmp != null)
+        {
+            ctrlTmp.fontSize = 27f;
+            ctrlTmp.enableAutoSizing = false;
+            ctrlTmp.textWrappingMode = TextWrappingModes.NoWrap;
+        }
 
         if (_menuControlSchemeButton != null)
         {
@@ -1953,7 +2178,7 @@ public class MainMenuManager : MonoBehaviour
             barObj.transform.SetParent(settingsPanel.transform, false);
 
             Image barBg = barObj.AddComponent<Image>();
-            barBg.sprite = GetHudSprite("settings_cockpit_bar_bg", new Color(0.20f, 0.36f, 0.48f, 0.92f), new Color(0.05f, 0.09f, 0.14f, 0.94f), false);
+            barBg.sprite = GetRoundedBoxSprite("settings_glass_card", SettingsCardFill, SettingsCardBorder, 10, 2);
             barBg.type = Image.Type.Sliced;
             barBg.color = Color.white;
 
@@ -1969,36 +2194,67 @@ public class MainMenuManager : MonoBehaviour
             TextMeshProUGUI lTmp = lblObj.AddComponent<TextMeshProUGUI>();
             lTmp.font = GetTacticalFont();
             lTmp.text = "KOKPİT TEMASI";
-            lTmp.fontSize = 19.5f;
+            lTmp.fontSize = 26f;
             lTmp.fontStyle = FontStyles.Bold;
-            lTmp.characterSpacing = 1.3f;
+            lTmp.characterSpacing = 1.0f;
             lTmp.alignment = TextAlignmentOptions.MidlineLeft;
-            lTmp.color = new Color(0.55f, 0.88f, 0.98f, 1f);
+            lTmp.color = Color.white;
             lTmp.enableAutoSizing = true;
-            lTmp.fontSizeMin = 14f;
-            lTmp.fontSizeMax = 19.5f;
+            lTmp.fontSizeMin = 16f;
+            lTmp.fontSizeMax = 26f;
             lTmp.raycastTarget = false;
 
             _cockpitThemeBlueBtn  = CreateCockpitThemePillButton(barObj.transform, "ThemeBlueBtn",  0);
-            _cockpitThemeGreenBtn = CreateCockpitThemePillButton(barObj.transform, "ThemeGreenBtn", 1);
-            _cockpitThemeGoldBtn  = CreateCockpitThemePillButton(barObj.transform, "ThemeGoldBtn",  2);
+            _cockpitThemeGoldBtn  = CreateCockpitThemePillButton(barObj.transform, "ThemeGoldBtn",  1);
         }
         else
         {
             Transform b0 = barObj.transform.Find("ThemeBlueBtn");
-            Transform b1 = barObj.transform.Find("ThemeGreenBtn");
             Transform b2 = barObj.transform.Find("ThemeGoldBtn");
+            Transform oldGreen = barObj.transform.Find("ThemeGreenBtn");
+            if (oldGreen != null) Destroy(oldGreen.gameObject);
             if (b0 != null) _cockpitThemeBlueBtn  = b0.GetComponent<Button>();
-            if (b1 != null) _cockpitThemeGreenBtn = b1.GetComponent<Button>();
             if (b2 != null) _cockpitThemeGoldBtn  = b2.GetComponent<Button>();
         }
 
-        // Alt orta boş bant: « GERİ DÖN (-684, -459, 316x70) ile hizalı ve merkez sütunla (x=0, w=854) birebir genişlikte
-        HangarUI.SetNormalizedRect1080p(barObj.GetComponent<RectTransform>(), new Vector2(0.0f, -459.0f), new Vector2(854.0f, 68.0f));
+        // Yeni tasarım: ses kartlarının altında tam genişlik kokpit teması kartı
+        HangarUI.SetNormalizedRect1080p(barObj.GetComponent<RectTransform>(), new Vector2(0.0f, -400.0f), new Vector2(1462.0f, 71.0f));
+        Image barImg = barObj.GetComponent<Image>();
+        if (barImg != null)
+        {
+            barImg.sprite = GetRoundedBoxSprite("settings_glass_card", SettingsCardFill, SettingsCardBorder, 10, 2);
+            barImg.type = Image.Type.Sliced;
+        }
+        Transform titleLbl = barObj.transform.Find("TitleLabel");
+        if (titleLbl != null)
+        {
+            RectTransform tlRt = titleLbl.GetComponent<RectTransform>();
+            tlRt.anchorMin = new Vector2(0f, 0f);
+            tlRt.anchorMax = new Vector2(0.28f, 1f);
+            tlRt.offsetMin = new Vector2(26f, 4f);
+            tlRt.offsetMax = new Vector2(-4f, -4f);
+        }
+        SetThemePillAnchors(_cockpitThemeBlueBtn, 0.308f, 0.635f);
+        SetThemePillAnchors(_cockpitThemeGoldBtn, 0.651f, 0.978f);
 
         BindCockpitThemePill(_cockpitThemeBlueBtn,  GameSettings.CockpitTheme.CyberBlue);
-        BindCockpitThemePill(_cockpitThemeGreenBtn, GameSettings.CockpitTheme.RadarGreen);
         BindCockpitThemePill(_cockpitThemeGoldBtn,  GameSettings.CockpitTheme.StealthGold);
+    }
+
+    private static void SetThemePillAnchors(Button btn, float minX, float maxX)
+    {
+        if (btn == null) return;
+        RectTransform rt = btn.GetComponent<RectTransform>();
+        rt.anchorMin = new Vector2(minX, 0.16f);
+        rt.anchorMax = new Vector2(maxX, 0.84f);
+        rt.offsetMin = Vector2.zero;
+        rt.offsetMax = Vector2.zero;
+        TextMeshProUGUI tmp = btn.GetComponentInChildren<TextMeshProUGUI>(true);
+        if (tmp != null)
+        {
+            tmp.fontSizeMax = 19f;
+            tmp.fontSize = 19f;
+        }
     }
 
     private Button CreateCockpitThemePillButton(Transform parent, string objName, int index)
@@ -2007,9 +2263,9 @@ public class MainMenuManager : MonoBehaviour
         btnObj.transform.SetParent(parent, false);
         btnObj.AddComponent<CockpitThemeIgnore>();
 
-        // Sağ %69'luk alanda 3 eşit taktik sekme
-        float startX = 0.305f + index * 0.228f;
-        float endX = startX + 0.218f;
+        // Sağ %69'luk alanda 2 eşit taktik sekme
+        float startX = 0.305f + index * 0.335f;
+        float endX = startX + 0.325f;
 
         RectTransform rt = btnObj.GetComponent<RectTransform>();
         rt.anchorMin = new Vector2(startX, 0.14f);
@@ -2069,8 +2325,8 @@ public class MainMenuManager : MonoBehaviour
         if (img != null)
         {
             img.sprite = isSelected
-                ? GetHudSprite(spriteKeyPrefix + "_on", accentBorder, activeGlass, true)
-                : GetHudSprite(spriteKeyPrefix + "_off", new Color(0.22f, 0.33f, 0.44f, 0.80f), new Color(0.06f, 0.10f, 0.16f, 0.88f), false);
+                ? GetRoundedBoxSprite(spriteKeyPrefix + "_on_v2", activeGlass, accentBorder, 8, 2)
+                : GetRoundedBoxSprite("cockpit_pill_off_v2", new Color(0.12f, 0.16f, 0.21f, 0.88f), new Color(0.42f, 0.52f, 0.62f, 0.65f), 8, 2);
             img.type = Image.Type.Sliced;
             img.color = Color.white;
         }
@@ -2112,8 +2368,8 @@ public class MainMenuManager : MonoBehaviour
             rootRt.offsetMax = Vector2.zero;
         }
 
-        CreateMenuVolumeRow(_soundControlsContainer.transform, "SAVAŞ MÜZİĞİ", -196.5f, isMusic: true);
-        CreateMenuVolumeRow(_soundControlsContainer.transform, "MERMİ & EFEKT", -352.5f, isMusic: false);
+        CreateMenuVolumeRow(_soundControlsContainer.transform, "SAVAŞ MÜZİĞİ", -142.0f, isMusic: true);
+        CreateMenuVolumeRow(_soundControlsContainer.transform, "MERMİ & EFEKT", -280.0f, isMusic: false);
     }
 
     private void SetupCampaignSelectionUI()
@@ -2128,6 +2384,7 @@ public class MainMenuManager : MonoBehaviour
             if (child == null) continue;
             string cname = child.name;
             if (cname != "ModesHeaderTitle"
+                && cname != "ModesBgDim"
                 && cname != "ModesLeftColumn"
                 && cname != "ModesDetailCard"
                 && cname != "BackFromModesButton"
@@ -2178,29 +2435,29 @@ public class MainMenuManager : MonoBehaviour
         // 2x3 Grid (6 Özel Mod Kartı)
         // Satır 1
         _endlessButton = CreateOrSetupModeCard(leftColObj.transform, "EndlessModeBtn", new Vector2(-276f, 20f), new Vector2(528f, 64f),
-            "SONSUZ İT DALAŞI", isLeftAligned: false,
+            "SONSUZ HAVA HAREKÂTI", isLeftAligned: false,
             () => SetMode(GameSettings.GameMode.Endless));
 
         _bossRushButton = CreateOrSetupModeCard(leftColObj.transform, "BossRushBtn", new Vector2(276f, 20f), new Vector2(528f, 64f),
-            "BOSS RUSH: 4 AS", isLeftAligned: false,
+            "AS FİLOSU TAARRUZU", isLeftAligned: false,
             () => SetMode(GameSettings.GameMode.BossRush));
 
         // Satır 2
         _bulletHellButton = CreateOrSetupModeCard(leftColObj.transform, "BulletHellBtn", new Vector2(-276f, -56f), new Vector2(528f, 64f),
-            "MERMİ FIRTINASI", isLeftAligned: false,
+            "YOĞUN ATEŞ HATTI", isLeftAligned: false,
             () => SetMode(GameSettings.GameMode.BulletHell));
 
         _timeAttackButton = CreateOrSetupModeCard(leftColObj.transform, "TimeAttackBtn", new Vector2(276f, -56f), new Vector2(528f, 64f),
-            "ZAMAN TAARRUZU", isLeftAligned: false,
+            "YILDIRIM ÖNLEME", isLeftAligned: false,
             () => SetMode(GameSettings.GameMode.TimeAttack));
 
         // Satır 3
         _hardcoreButton = CreateOrSetupModeCard(leftColObj.transform, "HardcoreModeBtn", new Vector2(-276f, -132f), new Vector2(528f, 64f),
-            "HARDCORE: 1 CAN BOSS", isLeftAligned: false,
+            "DEMİR KANAT: TEK CAN", isLeftAligned: false,
             () => SetMode(GameSettings.GameMode.Hardcore));
 
         onlineButton = CreateOrSetupModeCard(leftColObj.transform, "OnlineButton", new Vector2(276f, -132f), new Vector2(528f, 64f),
-            "2 OYUNCULU İT DALAŞI", isLeftAligned: false,
+            "İKİLİ TAKTİK DÜELLO", isLeftAligned: false,
             () => SetMode(GameSettings.GameMode.Online));
 
         // ==========================================
@@ -2227,7 +2484,7 @@ public class MainMenuManager : MonoBehaviour
         CreateCardSubLabel(cardObj.transform, "CardHeaderLabel", new Vector2(0f, 325f), new Vector2(530f, 24f), "SEÇİLİ MOD", 15f);
 
         // Mod Başlığı (Large bold white)
-        _modesCardTitleTMP = CreateCardDynamicText(cardObj.transform, "CardTitleText", new Vector2(0f, 275f), new Vector2(530f, 50f), "SONSUZ İT DALAŞI", 30f, FontStyles.Bold, Color.white, TextAlignmentOptions.MidlineLeft);
+        _modesCardTitleTMP = CreateCardDynamicText(cardObj.transform, "CardTitleText", new Vector2(0f, 275f), new Vector2(530f, 50f), "SONSUZ HAVA HAREKÂTI", 30f, FontStyles.Bold, Color.white, TextAlignmentOptions.MidlineLeft);
 
         // Rekor Rozeti (Pill)
         Transform pillTrans = cardObj.transform.Find("CardRecordPill");
@@ -2631,102 +2888,96 @@ public class MainMenuManager : MonoBehaviour
         UpdateUIFeedback();
     }
 
-    private void CreateMenuVolumeRow(Transform parent, string title, float barCenterY1080, bool isMusic)
+    private void CreateMenuVolumeRow(Transform parent, string title, float cardCenterY1080, bool isMusic)
     {
         GameObject row = new GameObject("Row_" + (isMusic ? "Music" : "SFX"), typeof(RectTransform));
         row.transform.SetParent(parent, false);
+        MakeFullScreenRect(row.GetComponent<RectTransform>());
 
-        RectTransform rRt = row.GetComponent<RectTransform>();
-        if (rRt != null)
-        {
-            rRt.anchorMin = Vector2.zero;
-            rRt.anchorMax = Vector2.one;
-            rRt.offsetMin = Vector2.zero;
-            rRt.offsetMax = Vector2.zero;
-        }
+        // 1. Cam kart zemini (Referans: tam genişlik yuvarlatılmış yarı saydam panel)
+        CreateSettingsCard(row.transform, "Card", new Vector2(0f, cardCenterY1080), new Vector2(1462f, 117f));
 
-        // Yüzde Metni (Merkezlenmiş arka plan kutusundaki sağ üst '%61' / '%51' konumuna birebir kilitli)
-        GameObject valObj = new GameObject("ValText", typeof(RectTransform));
-        valObj.transform.SetParent(row.transform, false);
-        HangarUI.SetNormalizedRect1080p(valObj.GetComponent<RectTransform>(), new Vector2(348.0f, barCenterY1080 + 56.5f), new Vector2(105.0f, 44.0f));
+        // 2. Başlık (sol üst) ve yüzde değeri (sağ üst)
+        float headerY = cardCenterY1080 + 25f;
+        float sliderY = cardCenterY1080 - 20f;
+        CreateSettingsLabel(row.transform, "Title", new Vector2(-451f, headerY), new Vector2(500f, 40f), title, 27f, Color.white, TextAlignmentOptions.MidlineLeft);
+        TextMeshProUGUI valTMP = CreateSettingsLabel(row.transform, "ValText", new Vector2(611f, headerY), new Vector2(180f, 40f), "%0", 27f, Color.white, TextAlignmentOptions.MidlineRight);
 
-        TextMeshProUGUI valTMP = valObj.AddComponent<TextMeshProUGUI>();
-        valTMP.font = GetTacticalFont();
-        valTMP.fontSize = 24f;
-        valTMP.fontStyle = FontStyles.Bold;
-        valTMP.characterSpacing = 1.2f;
-        valTMP.alignment = TextAlignmentOptions.Center;
-        valTMP.color = Color.white;
-        valTMP.raycastTarget = false;
+        // 3. [-] ve [+] butonları
+        Button mBtn = CreateSettingsIconButton(row.transform, "MinusBtn", new Vector2(-673f, sliderY), new Vector2(54f, 50f), "−");
+        Button pBtn = CreateSettingsIconButton(row.transform, "PlusBtn", new Vector2(671f, sliderY), new Vector2(54f, 50f), "+");
 
-        // [-] Butonu (Merkezlenmiş arka plan görselindeki sekizgen '-' butonunun tam üzeri)
-        Button mBtn = HangarUI.FormatPixelExactButton(
-            "MinusBtn",
-            row.transform,
-            new Vector2(-358.0f, barCenterY1080),
-            new Vector2(78.0f, 57.0f),
-            new Color(0f, 0.85f, 1f, 0.18f),
-            new Color(0f, 0.7f, 0.95f, 0.35f),
-            () => { });
-
-        // [+] Butonu (Merkezlenmiş arka plan görselindeki sekizgen '+' butonunun tam üzeri)
-        Button pBtn = HangarUI.FormatPixelExactButton(
-            "PlusBtn",
-            row.transform,
-            new Vector2(348.0f, barCenterY1080),
-            new Vector2(78.0f, 57.0f),
-            new Color(0f, 0.85f, 1f, 0.18f),
-            new Color(0f, 0.7f, 0.95f, 0.35f),
-            () => { });
-
-        // Slider (Merkezlenmiş arka plan görselindeki bar kanalının tam içi)
-        GameObject sObj = new GameObject("Slider", typeof(RectTransform));
-        sObj.transform.SetParent(row.transform, false);
-        RectTransform sRt = sObj.GetComponent<RectTransform>();
-        HangarUI.SetNormalizedRect1080p(sRt, new Vector2(-2.5f, barCenterY1080), new Vector2(555.0f, 43.0f));
-
-        Slider s = sObj.AddComponent<Slider>();
+        // 4. Neon slider (ince kanal + parlayan dolgu + yuvarlak tutamak)
+        GameObject sObj = EnsureNamedChild(row.transform, "Slider");
+        HangarUI.SetNormalizedRect1080p(sObj.GetComponent<RectTransform>(), new Vector2(-1f, sliderY), new Vector2(1236f, 36f));
+        Slider s = sObj.GetComponent<Slider>() ?? sObj.AddComponent<Slider>();
         s.minValue = 0f;
         s.maxValue = 1f;
+        s.direction = Slider.Direction.LeftToRight;
+        s.navigation = new Navigation { mode = Navigation.Mode.None };
 
-        GameObject bgObj = new GameObject("Background", typeof(RectTransform));
-        bgObj.transform.SetParent(sObj.transform, false);
+        GameObject bgObj = EnsureNamedChild(sObj.transform, "Background");
         RectTransform bgRt = bgObj.GetComponent<RectTransform>();
-        bgRt.anchorMin = Vector2.zero;
-        bgRt.anchorMax = Vector2.one;
-        bgRt.offsetMin = Vector2.zero;
-        bgRt.offsetMax = Vector2.zero;
-        Image bgImg = bgObj.AddComponent<Image>();
-        bgImg.color = new Color(0.03f, 0.06f, 0.10f, 0.96f);
+        bgRt.anchorMin = new Vector2(0f, 0.5f); bgRt.anchorMax = new Vector2(1f, 0.5f);
+        bgRt.pivot = new Vector2(0.5f, 0.5f);
+        bgRt.offsetMin = Vector2.zero; bgRt.offsetMax = Vector2.zero;
+        bgRt.sizeDelta = new Vector2(0f, 12f);
+        Image bgImg = bgObj.GetComponent<Image>() ?? bgObj.AddComponent<Image>();
+        bgImg.sprite = GetRoundedBoxSprite("settings_slider_track", new Color(0.03f, 0.06f, 0.10f, 0.95f), new Color(0.30f, 0.42f, 0.54f, 0.85f), 6, 1);
+        bgImg.type = Image.Type.Sliced;
+        bgImg.color = Color.white;
+        bgImg.raycastTarget = true;
 
-        GameObject faObj = new GameObject("Fill Area", typeof(RectTransform));
-        faObj.transform.SetParent(sObj.transform, false);
+        GameObject faObj = EnsureNamedChild(sObj.transform, "Fill Area");
         RectTransform faRt = faObj.GetComponent<RectTransform>();
-        faRt.anchorMin = Vector2.zero;
-        faRt.anchorMax = Vector2.one;
-        faRt.offsetMin = Vector2.zero;
-        faRt.offsetMax = Vector2.zero;
+        faRt.anchorMin = new Vector2(0f, 0.5f); faRt.anchorMax = new Vector2(1f, 0.5f);
+        faRt.pivot = new Vector2(0.5f, 0.5f);
+        faRt.offsetMin = new Vector2(2f, 0f); faRt.offsetMax = new Vector2(-2f, 0f);
+        faRt.sizeDelta = new Vector2(-4f, 10f);
 
-        GameObject fObj = new GameObject("Fill", typeof(RectTransform));
-        fObj.transform.SetParent(faObj.transform, false);
+        GameObject fObj = EnsureNamedChild(faObj.transform, "Fill");
         RectTransform fRt = fObj.GetComponent<RectTransform>();
-        fRt.anchorMin = Vector2.zero;
-        fRt.anchorMax = Vector2.one;
-        fRt.offsetMin = Vector2.zero;
-        fRt.offsetMax = Vector2.zero;
-        Image fImg = fObj.AddComponent<Image>();
-        fImg.color = new Color(0.06f, 0.86f, 0.96f, 1f);
+        fRt.anchorMin = Vector2.zero; fRt.anchorMax = Vector2.one;
+        fRt.offsetMin = Vector2.zero; fRt.offsetMax = Vector2.zero;
+        Image fImg = fObj.GetComponent<Image>() ?? fObj.AddComponent<Image>();
+        fImg.sprite = GetRoundedBoxSprite("settings_slider_fill", new Color(0.16f, 0.72f, 0.95f, 1f), new Color(0.45f, 0.90f, 1f, 1f), 6, 1);
+        fImg.type = Image.Type.Sliced;
+        fImg.color = Color.white;
+        fImg.raycastTarget = false;
+
+        GameObject haObj = EnsureNamedChild(sObj.transform, "Handle Slide Area");
+        RectTransform haRt = haObj.GetComponent<RectTransform>();
+        haRt.anchorMin = Vector2.zero; haRt.anchorMax = Vector2.one;
+        haRt.offsetMin = new Vector2(14f, 0f); haRt.offsetMax = new Vector2(-14f, 0f);
+
+        GameObject hObj = EnsureNamedChild(haObj.transform, "Handle");
+        RectTransform hRt = hObj.GetComponent<RectTransform>();
+        hRt.sizeDelta = new Vector2(30f, 0f);
+        Image hImg = hObj.GetComponent<Image>() ?? hObj.AddComponent<Image>();
+        hImg.sprite = GetRoundedBoxSprite("settings_slider_knob", new Color(0.60f, 0.95f, 1f, 1f), new Color(0.10f, 0.55f, 0.85f, 1f), 31, 6);
+        hImg.type = Image.Type.Simple;
+        hImg.preserveAspect = true;
+        hImg.color = Color.white;
+        hImg.raycastTarget = true;
 
         s.fillRect = fRt;
-        s.targetGraphic = fImg;
+        s.handleRect = hRt;
+        s.targetGraphic = hImg;
+        ColorBlock scb = s.colors;
+        scb.normalColor = Color.white;
+        scb.highlightedColor = new Color(0.85f, 1f, 1f, 1f);
+        scb.pressedColor = new Color(0.70f, 0.92f, 1f, 1f);
+        scb.selectedColor = Color.white;
+        s.colors = scb;
 
         float initVal = isMusic
             ? (AudioManager.Instance != null ? AudioManager.Instance.musicVolume : 0.61f)
             : (AudioManager.Instance != null ? AudioManager.Instance.sfxVolume : 0.51f);
 
-        s.value = initVal;
+        s.SetValueWithoutNotify(initVal);
         valTMP.text = $"%{(int)Mathf.Round(initVal * 100f)}";
 
+        s.onValueChanged.RemoveAllListeners();
         s.onValueChanged.AddListener((val) =>
         {
             if (isMusic)
@@ -2803,12 +3054,12 @@ public class MainMenuManager : MonoBehaviour
         UpdateModeCardVisual(_campaign1Button, isSolo && activeCamp == StoryCampaignManager.CampaignType.OperationBlackDawn, "01   |   OPERASYON KARA ŞAFAK", isLeftAligned: true);
         UpdateModeCardVisual(_campaign2Button, isSolo && activeCamp == StoryCampaignManager.CampaignType.ProjectChimera, "02   |   PROJE KİMERAS", isLeftAligned: true);
         UpdateModeCardVisual(_campaign3Button, isSolo && activeCamp == StoryCampaignManager.CampaignType.SkyMercenary, "03   |   GÖKYÜZÜ PARALI ASKERİ", isLeftAligned: true);
-        UpdateModeCardVisual(_endlessButton, isEndless, "SONSUZ İT DALAŞI", isLeftAligned: false);
-        UpdateModeCardVisual(_bossRushButton, isBossRush, "BOSS RUSH: 4 AS", isLeftAligned: false);
-        UpdateModeCardVisual(_bulletHellButton, isBulletHell, "MERMİ FIRTINASI", isLeftAligned: false);
-        UpdateModeCardVisual(_timeAttackButton, isTimeAttack, "ZAMAN TAARRUZU", isLeftAligned: false);
-        UpdateModeCardVisual(_hardcoreButton, isHardcore, "HARDCORE: 1 CAN BOSS", isLeftAligned: false);
-        UpdateModeCardVisual(onlineButton, isOnline, "2 OYUNCULU İT DALAŞI", isLeftAligned: false);
+        UpdateModeCardVisual(_endlessButton, isEndless, "SONSUZ HAVA HAREKÂTI", isLeftAligned: false);
+        UpdateModeCardVisual(_bossRushButton, isBossRush, "AS FİLOSU TAARRUZU", isLeftAligned: false);
+        UpdateModeCardVisual(_bulletHellButton, isBulletHell, "YOĞUN ATEŞ HATTI", isLeftAligned: false);
+        UpdateModeCardVisual(_timeAttackButton, isTimeAttack, "YILDIRIM ÖNLEME", isLeftAligned: false);
+        UpdateModeCardVisual(_hardcoreButton, isHardcore, "DEMİR KANAT: TEK CAN", isLeftAligned: false);
+        UpdateModeCardVisual(onlineButton, isOnline, "İKİLİ TAKTİK DÜELLO", isLeftAligned: false);
 
         // 4. Sağ Detay Kartı Dinamik Başlık, Rekor Rozeti ve Brifing Açıklaması
         string cardTitle = "";
@@ -2839,44 +3090,44 @@ public class MainMenuManager : MonoBehaviour
         else if (isEndless)
         {
             int bestWave = ProfileManager.GetInt("AirBattle_EndlessHighScore", 1);
-            cardTitle = "SONSUZ İT DALAŞI";
+            cardTitle = "SONSUZ HAVA HAREKÂTI";
             cardRecord = $"En Yüksek Rekor: Dalga {bestWave}";
-            cardDesc = "Düşman filoları durmaksızın gelir!\nHer 5 dalgada bir Boss savaşı başlar.";
+            cardDesc = "Düşman filoları kesintisiz dalgalar halinde saldırır!\nHer 5 dalgada bir komuta Boss filosu hava sahasına girer.";
         }
         else if (isBossRush)
         {
-            cardTitle = "BOSS RUSH: 4 AS";
-            cardRecord = "Özel Ödül: +1500 Altın";
-            cardDesc = "Sıradan uçaklar yok! En güçlü 4 as düşman ardı ardına saldırır. Uçuş manevralarını ve silahlarını en üst düzeye çıkar!";
+            cardTitle = "AS FİLOSU TAARRUZU";
+            cardRecord = "Özel Ödül: +1.500 Altın";
+            cardDesc = "Standart devriye uçakları yok! En seçkin 4 komuta ası peş peşe taarruza geçer. Manevra ve ateş gücünü zirveye çıkar!";
         }
         else if (isBulletHell)
         {
             float bestTime = ProfileManager.GetFloat("AirBattle_BulletHellBestTime", 0f);
             int m = (int)(bestTime / 60);
             int s = (int)(bestTime % 60);
-            cardTitle = "MERMİ FIRTINASI";
-            cardRecord = $"En İyi Süre: {m:00}:{s:00}";
-            cardDesc = "Spiral mermi fırtınaları, lazer tuzakları ve aşırı cehennem salvosu! Ne kadar dayanabilirsin?";
+            cardTitle = "YOĞUN ATEŞ HATTI";
+            cardRecord = $"En İyi Beka Süresi: {m:00}:{s:00}";
+            cardDesc = "Spiral mermi barajları, lazer kapanları ve yüksek yoğunluklu yaylım ateşi! Ateş hattında ne kadar hayatta kalabilirsin?";
         }
         else if (isTimeAttack)
         {
             int bestKills = ProfileManager.GetInt("AirBattle_TimeAttackHighScore", 0);
-            cardTitle = "ZAMAN TAARRUZU";
-            cardRecord = $"En Çok Av: {bestKills} Uçak";
-            cardDesc = "60 saniyeyle başla! Her uçak +4 sn, Bosslar +8 sn ekler! Durmaksızın avlan!";
+            cardTitle = "YILDIRIM ÖNLEME";
+            cardRecord = $"En Yüksek Önleme: {bestKills} Uçak";
+            cardDesc = "60 saniye görev süresiyle başla! İmha edilen her uçak +4 sn, Boss hedefleri +8 sn ek süre kazandırır!";
         }
         else if (isHardcore)
         {
             int bestHc = ProfileManager.GetInt("AirBattle_HardcoreHighScore", 0);
-            cardTitle = "HARDCORE: 1 CAN BOSS";
-            cardRecord = $"Rekor: {bestHc} Boss Avı";
-            cardDesc = "Sadece 1 Can Hakkı! Uçağın 200 HP takviyeli gövdeye sahip. Karşına çıkan her uçak giderek güçlenen bir Boss!";
+            cardTitle = "DEMİR KANAT: TEK CAN";
+            cardRecord = $"Rekor: {bestHc} Boss İmhası";
+            cardDesc = "Yalnızca 1 Can Hakkı! Uçağın 200 HP takviyeli zırhla havalanır; karşına çıkan her hedef giderek güçlenen bir Boss jetidir!";
         }
         else if (isOnline)
         {
-            cardTitle = "2 OYUNCULU İT DALAŞI";
-            cardRecord = "Yerel Çok Oyunculu Düello";
-            cardDesc = "Aynı cihazda iki pilot karşı karşıya!\n1. Pilot alt ekranda, 2. Pilot 180° ters üst ekranda manevra yapar.";
+            cardTitle = "İKİLİ TAKTİK DÜELLO";
+            cardRecord = "Yerel Çift Pilot Hava Düellosu";
+            cardDesc = "Aynı cihazda iki pilot karşı karşıya!\n1. Pilot alt ekranda, 2. Pilot 180° ters üst ekranda tam eşit şartlarda yarışır.";
         }
 
         if (_modesCardTitleTMP != null) _modesCardTitleTMP.text = cardTitle;
@@ -2936,14 +3187,15 @@ public class MainMenuManager : MonoBehaviour
             {
                 cTmp.font = GetTacticalFont();
                 cTmp.text = isArrows
-                    ? "<b>UÇUŞ KONTROLÜ: <color=#FDE047>[ SOL / SAĞ OK TUŞLARI ]</color></b>\n<size=78%><color=#94A3B8>(Dokun Değiştir)</color></size>"
-                    : "<b>UÇUŞ KONTROLÜ: <color=#FDE047>[ SANAL JOYSTICK ]</color></b>\n<size=78%><color=#94A3B8>(Dokun Değiştir)</color></size>";
-                cTmp.characterSpacing = 1.4f;
+                    ? "<b><color=#FDE047>[ SOL / SAĞ OK TUŞLARI ]</color></b>\n<size=66%><color=#94A3B8>(Değiştirmek için Dokun)</color></size>"
+                    : "<b><color=#FDE047>[ SANAL JOYSTICK ]</color></b>\n<size=66%><color=#94A3B8>(Değiştirmek için Dokun)</color></size>";
+                cTmp.characterSpacing = 1.0f;
+                cTmp.lineSpacing = -4f;
             }
             if (cImg != null)
             {
-                cImg.sprite = GetSettingsCtrlGoldSprite();
-                cImg.type = Image.Type.Simple;
+                cImg.sprite = GetRoundedBoxSprite("settings_ctrl_toggle", new Color(0.05f, 0.14f, 0.20f, 0.86f), new Color(0.35f, 0.85f, 1.00f, 0.95f), 10, 2);
+                cImg.type = Image.Type.Sliced;
                 cImg.color = Color.white;
             }
         }
@@ -2957,13 +3209,6 @@ public class MainMenuManager : MonoBehaviour
             new Color(0.05f, 0.22f, 0.32f, 0.96f),
             "cockpit_pill_blue",
             activeTheme == GameSettings.CockpitTheme.CyberBlue);
-        UpdateCockpitThemePillVisual(
-            _cockpitThemeGreenBtn,
-            "RADAR YEŞİLİ",
-            new Color(0.14f, 0.86f, 0.44f, 1f),
-            new Color(0.05f, 0.24f, 0.14f, 0.96f),
-            "cockpit_pill_green",
-            activeTheme == GameSettings.CockpitTheme.RadarGreen);
         UpdateCockpitThemePillVisual(
             _cockpitThemeGoldBtn,
             "ALTIN KARBON",
@@ -3034,29 +3279,74 @@ public class MainMenuManager : MonoBehaviour
 
         if (isSettingsDiffBtn)
         {
+            Color accent = btn == easyButton ? new Color(0.25f, 0.88f, 0.48f, 1f)
+                         : btn == normalButton ? new Color(1.00f, 0.76f, 0.22f, 1f)
+                         : new Color(1.00f, 0.27f, 0.32f, 1f);
+            string accentHex = ColorUtility.ToHtmlStringRGB(accent);
+
             if (img != null)
             {
-                img.sprite = isSelected ? GetSettingsDiffActiveSprite() : GetSettingsDiffInactiveSprite();
-                img.type = Image.Type.Simple;
+                img.sprite = isSelected
+                    ? GetRoundedBoxSprite($"settings_diff_on_{accentHex}", new Color(accent.r * 0.22f, accent.g * 0.10f + 0.03f, accent.b * 0.12f + 0.04f, 0.88f), accent, 10, 3)
+                    : GetRoundedBoxSprite("settings_diff_off_v2", new Color(0.10f, 0.14f, 0.19f, 0.74f), new Color(0.46f, 0.56f, 0.67f, 0.60f), 10, 2);
+                img.type = Image.Type.Sliced;
                 img.color = Color.white;
             }
 
-            if (tmp != null)
+            // "ACEMİ PİLOT (Kolay)" -> büyük başlık + alt satırda zorluk adı
+            string mainTitle = baseTitle;
+            string subTitle = "";
+            int paren = baseTitle.IndexOf(" (");
+            if (paren > 0)
             {
-                tmp.font = GetTacticalFont();
-                tmp.raycastTarget = false;
-                tmp.fontSize = 24f;
-                if (isSelected)
+                mainTitle = baseTitle.Substring(0, paren);
+                subTitle = baseTitle.Substring(paren + 2).TrimEnd(')');
+            }
+
+            TextMeshProUGUI label = FindPrimaryLabel(btn);
+            if (label != null)
+            {
+                label.font = GetTacticalFont();
+                label.raycastTarget = false;
+                label.enableAutoSizing = false;
+                label.fontSize = 29f;
+                label.characterSpacing = 1.0f;
+                label.lineSpacing = -6f;
+                label.alignment = TextAlignmentOptions.Center;
+                label.color = Color.white;
+                string subHex = isSelected ? accentHex : "94A3B8";
+                label.text = $"<b>{mainTitle}</b>\n<size=66%><color=#{subHex}>{subTitle}</color></size>";
+            }
+
+            // Sağ üst [ AKTİF ] rozeti (yalnızca seçili zorlukta)
+            Transform badgeT = btn.transform.Find("ActiveBadge");
+            GameObject badgeObj = badgeT != null ? badgeT.gameObject : null;
+            if (badgeObj == null && isSelected)
+            {
+                badgeObj = new GameObject("ActiveBadge", typeof(RectTransform));
+                badgeObj.transform.SetParent(btn.transform, false);
+                RectTransform bRt = badgeObj.GetComponent<RectTransform>();
+                bRt.anchorMin = new Vector2(1f, 1f);
+                bRt.anchorMax = new Vector2(1f, 1f);
+                bRt.pivot = new Vector2(1f, 1f);
+                bRt.anchoredPosition = new Vector2(-14f, -6f);
+                bRt.sizeDelta = new Vector2(140f, 26f);
+                TextMeshProUGUI bTmp = badgeObj.AddComponent<TextMeshProUGUI>();
+                bTmp.font = GetTacticalFont();
+                bTmp.fontSize = 17f;
+                bTmp.fontStyle = FontStyles.Bold;
+                bTmp.alignment = TextAlignmentOptions.TopRight;
+                bTmp.textWrappingMode = TextWrappingModes.NoWrap;
+                bTmp.raycastTarget = false;
+            }
+            if (badgeObj != null)
+            {
+                badgeObj.SetActive(isSelected);
+                TextMeshProUGUI bTmp = badgeObj.GetComponent<TextMeshProUGUI>();
+                if (bTmp != null)
                 {
-                    tmp.text = $"<b>» <color=#EF4444>[AKTİF]</color> {baseTitle}</b>";
-                    tmp.color = Color.white;
-                    tmp.characterSpacing = 1.4f;
-                }
-                else
-                {
-                    tmp.text = baseTitle;
-                    tmp.color = new Color(0.65f, 0.75f, 0.85f, 0.92f);
-                    tmp.characterSpacing = 1.2f;
+                    bTmp.text = "[ AKTİF ]";
+                    bTmp.color = accent;
                 }
             }
             return;
@@ -3110,21 +3400,21 @@ public class MainMenuManager : MonoBehaviour
 
         if (GameSettings.SelectedMode == GameSettings.GameMode.Online)
         {
-            _briefingTMP.text = "<color=#B388FF><b>[2 OYUNCULU TAKTİK DÜELLO]</b></color>\n" +
+            _briefingTMP.text = "<color=#B388FF><b>[İKİLİ TAKTİK DÜELLO]</b></color>\n" +
                                 "Aynı cihazda iki pilot karşı karşıya!\n" +
                                 "<size=90%><color=#A0C4DF>1. Pilot (Alt ekran) vs 2. Pilot (Üst ekran 180° ters)</color></size>";
         }
         else if (GameSettings.SelectedMode == GameSettings.GameMode.Endless)
         {
             int best = ProfileManager.GetInt("AirBattle_EndlessHighScore", 1);
-            _briefingTMP.text = $"<color=#4FC3F7><b>[SONSUZ İT DALAŞI]</b></color> • En Yüksek Rekor: <b>Dalga {best}</b>\n" +
-                                "Düşman filoları durmaksızın gelir! Her 5 dalgada bir Boss savaşı!\n" +
+            _briefingTMP.text = $"<color=#4FC3F7><b>[SONSUZ HAVA HAREKÂTI]</b></color> • En Yüksek Rekor: <b>Dalga {best}</b>\n" +
+                                "Düşman filoları kesintisiz gelir! Her 5 dalgada bir komuta Boss savaşı!\n" +
                                 $"{diffStats}";
         }
         else if (GameSettings.SelectedMode == GameSettings.GameMode.BossRush)
         {
-            _briefingTMP.text = "<color=#FF8A80><b>[BOSS RUSH - 4 AS HAREKATI]</b></color> • Ödül: <b>+1500 Altın</b>\n" +
-                                "Sıradan uçaklar yok! 4 dev Boss uçağı peş peşe saldırır!\n" +
+            _briefingTMP.text = "<color=#FF8A80><b>[AS FİLOSU TAARRUZU]</b></color> • Ödül: <b>+1.500 Altın</b>\n" +
+                                "Standart devriye uçakları yok! 4 seçkin komuta Boss jeti peş peşe saldırır!\n" +
                                 $"{diffStats}";
         }
         else if (GameSettings.SelectedMode == GameSettings.GameMode.BulletHell)
@@ -3132,22 +3422,22 @@ public class MainMenuManager : MonoBehaviour
             float bestTime = ProfileManager.GetFloat("AirBattle_BulletHellBestTime", 0f);
             int m = (int)(bestTime / 60);
             int s = (int)(bestTime % 60);
-            _briefingTMP.text = $"<color=#FF4081><b>[MERMİ CEHENNEMİ - HAYATTA KALMA]</b></color> • En İyi: <b>{m:00}:{s:00}</b>\n" +
-                                "Spiral mermi fırtınaları, lazer tuzakları ve aşırı cehennem salvosu! Ne kadar dayanabilirsin?\n" +
+            _briefingTMP.text = $"<color=#FF4081><b>[YOĞUN ATEŞ HATTI]</b></color> • En İyi Beka Süresi: <b>{m:00}:{s:00}</b>\n" +
+                                "Spiral mermi barajları, lazer kapanları ve yüksek yoğunluklu salvo! Ne kadar dayanabilirsin?\n" +
                                 $"{diffStats}";
         }
         else if (GameSettings.SelectedMode == GameSettings.GameMode.TimeAttack)
         {
             int bestKills = ProfileManager.GetInt("AirBattle_TimeAttackHighScore", 0);
-            _briefingTMP.text = $"<color=#FFD54F><b>[ZAMAN TAARRUZU - HIZ HAREKATI]</b></color> • Rekor: <b>{bestKills} Uçak</b>\n" +
-                                "60 saniyeyle başla! Her uçak <b>+4 sn</b>, Bosslar <b>+8 sn</b> ekler! Durmaksızın avlan!\n" +
+            _briefingTMP.text = $"<color=#FFD54F><b>[YILDIRIM ÖNLEME]</b></color> • Rekor: <b>{bestKills} Uçak</b>\n" +
+                                "60 saniyeyle başla! Her uçak <b>+4 sn</b>, Bosslar <b>+8 sn</b> ekler! Kesintisiz önleme yap!\n" +
                                 $"{diffStats}";
         }
         else if (GameSettings.SelectedMode == GameSettings.GameMode.Hardcore)
         {
             int bestHc = ProfileManager.GetInt("AirBattle_HardcoreHighScore", 0);
-            _briefingTMP.text = $"<color=#FF2A2A><b>[HARDCORE MODU: TEK CAN]</b></color> • En Yüksek: <b>{bestHc} Boss</b>\n" +
-                                "• Sadece <b>1 Can Hakkı</b> (Yedek can yok, permadeath!).\n" +
+            _briefingTMP.text = $"<color=#FF2A2A><b>[DEMİR KANAT: TEK CAN]</b></color> • En Yüksek: <b>{bestHc} Boss</b>\n" +
+                                "• Sadece <b>1 Can Hakkı</b> (Yedek can yok!).\n" +
                                 "• Uçağın <b>200 HP</b> takviyeli gövdeye sahip.\n" +
                                 "• <b>HER GELEN DÜŞMAN UÇAĞI BİR ÖNCEKİNDEN DAHA GÜÇLÜ BİR BOSS!</b>\n" +
                                 $"{diffStats}";
