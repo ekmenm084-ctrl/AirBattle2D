@@ -271,6 +271,14 @@ public class AudioSettingsUI : MonoBehaviour
     {
         if (_cachedPauseBgSprite != null) return _cachedPauseBgSprite;
 
+        // Öncelik Resources.Load (GPU'ya hazır import edilmiş Sprite -> 0ms takılma)
+        Sprite res = Resources.Load<Sprite>("pause_background");
+        if (res != null)
+        {
+            _cachedPauseBgSprite = res;
+            return res;
+        }
+
         string path = System.IO.Path.Combine(Application.dataPath, "Sprites/pause_background.jpg");
         if (System.IO.File.Exists(path))
         {
@@ -283,13 +291,6 @@ public class AudioSettingsUI : MonoBehaviour
                 _cachedPauseBgSprite = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f), 100f);
                 return _cachedPauseBgSprite;
             }
-        }
-
-        Sprite res = Resources.Load<Sprite>("pause_background");
-        if (res != null)
-        {
-            _cachedPauseBgSprite = res;
-            return res;
         }
 
         Texture2D resTex = Resources.Load<Texture2D>("pause_background");
@@ -391,7 +392,7 @@ public class AudioSettingsUI : MonoBehaviour
         muteRt.anchorMax = new Vector2(0.5f, 0.5f);
         muteRt.pivot = new Vector2(0.5f, 0.5f);
         muteRt.anchoredPosition = new Vector2(0f, -38f);
-        muteRt.sizeDelta = new Vector2(430f, 56f);
+        muteRt.sizeDelta = new Vector2(472f, 64f);
 
         Image muteBg = muteBtnObj.AddComponent<Image>();
         muteBg.sprite = MainMenuManager.GetRoundedBoxSprite(
@@ -449,7 +450,7 @@ public class AudioSettingsUI : MonoBehaviour
         ctrlRt.anchorMax = new Vector2(0.5f, 0.5f);
         ctrlRt.pivot = new Vector2(0.5f, 0.5f);
         ctrlRt.anchoredPosition = new Vector2(0f, -138f);
-        ctrlRt.sizeDelta = new Vector2(1140f, 82f);
+        ctrlRt.sizeDelta = new Vector2(1164f, 90f);
 
         _controlBtnBg = ctrlBtnObj.AddComponent<Image>();
         _controlBtnBg.sprite = MainMenuManager.GetRoundedBoxSprite(
@@ -459,8 +460,8 @@ public class AudioSettingsUI : MonoBehaviour
         _controlBtnBg.type = Image.Type.Sliced;
         _controlBtnBg.color = Color.white;
 
-        CreatePauseRect(ctrlBtnObj.transform, "LeftCap", new Vector2(-568f, 0f), new Vector2(4f, 82f), new Color(0.86f, 0.94f, 1f, 0.92f));
-        CreatePauseRect(ctrlBtnObj.transform, "RightCap", new Vector2(568f, 0f), new Vector2(4f, 82f), new Color(0.86f, 0.94f, 1f, 0.92f));
+        CreatePauseRect(ctrlBtnObj.transform, "LeftCap", new Vector2(-580f, 0f), new Vector2(4f, 90f), new Color(0.86f, 0.94f, 1f, 0.92f));
+        CreatePauseRect(ctrlBtnObj.transform, "RightCap", new Vector2(580f, 0f), new Vector2(4f, 90f), new Color(0.86f, 0.94f, 1f, 0.92f));
 
         Button ctrlBtn = ctrlBtnObj.AddComponent<Button>();
         ctrlBtn.targetGraphic = _controlBtnBg;
@@ -506,31 +507,31 @@ public class AudioSettingsUI : MonoBehaviour
         _controlBtnTMP.extraPadding = true;
         _controlBtnTMP.raycastTarget = false;
 
-        // 5. HAREKÂTA DEVAM ET (Parlak Zümrüt Yeşili Çerçeveli Ana Buton)
+        // 5. HAREKÂTA DEVAM ET (Parlak Zümrüt Yeşili Çerçeveli Ana Buton - orantılı büyütülmüş)
         CreatePauseActionButton(
             _landscapePauseRoot.transform,
             "ResumeButton",
             "▶  HAREKÂTA DEVAM ET",
-            new Vector2(0f, -252f),
-            new Vector2(920f, 78f),
+            new Vector2(0f, -254f),
+            new Vector2(964f, 88f),
             new Color(0.06f, 0.28f, 0.22f, 0.86f),
             new Color(0.22f, 0.92f, 0.64f, 1.00f),
             new Color(0.32f, 0.98f, 0.72f, 1.00f),
-            31f,
+            32f,
             hasSideCaps: true,
             ResumeGame);
 
-        // 6. ANA ÜSSE GERİ DÖN (Koyu Kırmızı Cam İkincil Buton)
+        // 6. ANA ÜSSE GERİ DÖN (Koyu Kırmızı Cam İkincil Buton - orantılı büyütülmüş)
         CreatePauseActionButton(
             _landscapePauseRoot.transform,
             "HomeButton",
             "«  ANA ÜSSE GERİ DÖN",
-            new Vector2(0f, -350f),
-            new Vector2(920f, 68f),
+            new Vector2(0f, -356f),
+            new Vector2(964f, 78f),
             new Color(0.27f, 0.09f, 0.12f, 0.84f),
             new Color(0.70f, 0.28f, 0.32f, 0.90f),
             new Color(0.85f, 0.35f, 0.40f, 0.95f),
-            29f,
+            30f,
             hasSideCaps: false,
             ReturnToHome);
 
@@ -619,7 +620,7 @@ public class AudioSettingsUI : MonoBehaviour
         cb.highlightedColor = new Color(1.15f, 1.15f, 1.15f, 1f);
         cb.pressedColor = new Color(0.82f, 0.88f, 0.95f, 1f);
         cb.selectedColor = Color.white;
-        cb.fadeDuration = 0.08f;
+        cb.fadeDuration = 0.02f;
         btn.colors = cb;
         if (onClick != null) btn.onClick.AddListener(onClick);
 
@@ -991,9 +992,9 @@ public class AudioSettingsUI : MonoBehaviour
         valueTMP = CreatePauseLabel(parentRoot, label + "_ValText", "%50",
             new Vector2(485f, valCenterY1080), new Vector2(200f, 44f), 28f, Color.white, TextAlignmentOptions.MidlineRight, 1.0f);
 
-        // [-] ve [+] Yuvarlatılmış Kare Butonlar
-        Button minusBtn = CreatePauseSquareGlyphButton(parentRoot, label + "_MinusBtn", "−", new Vector2(-558f, barCenterY1080), new Vector2(54f, 50f));
-        Button plusBtn  = CreatePauseSquareGlyphButton(parentRoot, label + "_PlusBtn",  "+", new Vector2(558f,  barCenterY1080), new Vector2(54f, 50f));
+        // [-] ve [+] Yuvarlatılmış Kare Butonlar (orantılı büyütülmüş)
+        Button minusBtn = CreatePauseSquareGlyphButton(parentRoot, label + "_MinusBtn", "−", new Vector2(-558f, barCenterY1080), new Vector2(62f, 58f));
+        Button plusBtn  = CreatePauseSquareGlyphButton(parentRoot, label + "_PlusBtn",  "+", new Vector2(558f,  barCenterY1080), new Vector2(62f, 58f));
 
         // Ortadaki Neon Kaydırıcı (Slider: ince kanal + parlayan mavi dolgu + yuvarlak tutamak)
         GameObject sliderObj = new GameObject(label + "_Slider", typeof(RectTransform));
@@ -1003,7 +1004,7 @@ public class AudioSettingsUI : MonoBehaviour
         sRt.anchorMax = new Vector2(0.5f, 0.5f);
         sRt.pivot = new Vector2(0.5f, 0.5f);
         sRt.anchoredPosition = new Vector2(0f, barCenterY1080);
-        sRt.sizeDelta = new Vector2(1020f, 36f);
+        sRt.sizeDelta = new Vector2(1000f, 46f);
 
         Slider slider = sliderObj.AddComponent<Slider>();
         slider.minValue = 0f;
@@ -1126,7 +1127,7 @@ public class AudioSettingsUI : MonoBehaviour
         cb.highlightedColor = new Color(0.78f, 0.96f, 1f, 1f);
         cb.pressedColor = new Color(0.45f, 0.82f, 1f, 1f);
         cb.selectedColor = Color.white;
-        cb.fadeDuration = 0.08f;
+        cb.fadeDuration = 0.02f;
         btn.colors = cb;
 
         GameObject tObj = new GameObject("Glyph", typeof(RectTransform));

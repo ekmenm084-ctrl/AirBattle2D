@@ -50,23 +50,18 @@ public static class GameSettings
     {
         SelectedMode = mode;
         PlayerPrefs.SetInt("GameSettings_Mode", (int)mode);
-        PlayerPrefs.Save();
     }
 
     public static void SetDifficulty(Difficulty difficulty)
     {
         SelectedDifficulty = difficulty;
         PlayerPrefs.SetInt("GameSettings_Difficulty", (int)difficulty);
-        PlayerPrefs.Save();
-        Debug.Log($"[GameSettings] Zorluk Kaydedildi: {difficulty}");
     }
 
     public static void SetControlType(ControlType control)
     {
         SelectedControl = control;
         PlayerPrefs.SetInt("GameSettings_ControlType", (int)control);
-        PlayerPrefs.Save();
-        Debug.Log($"[GameSettings] Kontrol Tipi Kaydedildi: {control}");
         OnControlSchemeChanged?.Invoke(control);
     }
 
@@ -82,8 +77,6 @@ public static class GameSettings
         if (theme == CockpitTheme.RadarGreen) theme = CockpitTheme.CyberBlue;
         SelectedCockpitTheme = theme;
         PlayerPrefs.SetInt("GameSettings_CockpitTheme", (int)theme);
-        PlayerPrefs.Save();
-        Debug.Log($"[GameSettings] Kokpit Teması Kaydedildi: {theme}");
         OnCockpitThemeChanged?.Invoke(theme);
     }
 

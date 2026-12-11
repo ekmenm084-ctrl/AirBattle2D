@@ -418,6 +418,42 @@ public class AudioManager : MonoBehaviour
         return clip;
     }
 
+    private bool _prefsDirty = false;
+    private float _nextPrefsSaveTime = 0f;
+
+    private void MarkPrefsDirty()
+    {
+        _prefsDirty = true;
+        _nextPrefsSaveTime = Time.unscaledTime + 0.6f;
+    }
+
+    private void Update()
+    {
+        if (_prefsDirty && Time.unscaledTime >= _nextPrefsSaveTime)
+        {
+            _prefsDirty = false;
+            PlayerPrefs.Save();
+        }
+    }
+
+    private void OnApplicationPause(bool pauseStatus)
+    {
+        if (pauseStatus && _prefsDirty)
+        {
+            _prefsDirty = false;
+            PlayerPrefs.Save();
+        }
+    }
+
+    private void OnApplicationQuit()
+    {
+        if (_prefsDirty)
+        {
+            _prefsDirty = false;
+            PlayerPrefs.Save();
+        }
+    }
+
     /// <summary>
     /// Arka plan savaş müziğinin ses düzeyini ayarlar (0.0 - 1.0).
     /// </summary>
@@ -430,7 +466,7 @@ public class AudioManager : MonoBehaviour
             PlayerPrefs.SetInt(PREF_MUTED, 0);
         }
         PlayerPrefs.SetFloat(PREF_MUSIC_VOL, musicVolume);
-        PlayerPrefs.Save();
+        MarkPrefsDirty();
 
         if (_musicSource != null)
         {
@@ -454,7 +490,7 @@ public class AudioManager : MonoBehaviour
             PlayerPrefs.SetInt(PREF_MUTED, 0);
         }
         PlayerPrefs.SetFloat(PREF_SFX_VOL, sfxVolume);
-        PlayerPrefs.Save();
+        MarkPrefsDirty();
 
         if (_sfxSource != null)
         {
@@ -505,7 +541,7 @@ public class AudioManager : MonoBehaviour
     {
         isMuted = !isMuted;
         PlayerPrefs.SetInt(PREF_MUTED, isMuted ? 1 : 0);
-        PlayerPrefs.Save();
+        MarkPrefsDirty();
 
         if (_musicSource != null)
             _musicSource.volume = isMuted ? 0f : musicVolume;

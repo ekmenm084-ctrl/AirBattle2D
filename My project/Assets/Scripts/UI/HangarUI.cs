@@ -244,33 +244,32 @@ public class HangarUI : MonoBehaviour
             return cached;
 
         int idx = Mathf.Clamp((int)type - 1, 0, 4);
-        string[] paths = new string[]
-        {
-            System.IO.Path.Combine(Application.dataPath, $"Sprites/drone_hangar_bg_{idx}.jpg"),
-            System.IO.Path.Combine(Application.dataPath, $"Resources/drone_hangar_bg_{idx}.jpg"),
-            System.IO.Path.Combine(Application.dataPath, $"Sprites/drone_hangar_bg_{idx}.png"),
-            System.IO.Path.Combine(Application.dataPath, $"Resources/drone_hangar_bg_{idx}.png")
-        };
-
-        Sprite sp = null;
-        foreach (var p in paths)
-        {
-            if (System.IO.File.Exists(p))
-            {
-                byte[] bytes = System.IO.File.ReadAllBytes(p);
-                Texture2D tex = new Texture2D(2, 2, TextureFormat.RGB24, false);
-                if (tex.LoadImage(bytes))
-                {
-                    tex.wrapMode = TextureWrapMode.Clamp;
-                    sp = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f));
-                    break;
-                }
-            }
-        }
-
+        // Öncelik Resources.Load (GPU'ya hazır import edilmiş Sprite -> 0ms takılma); yoksa diskten fallback
+        Sprite sp = Resources.Load<Sprite>($"drone_hangar_bg_{idx}");
         if (sp == null)
         {
-            sp = Resources.Load<Sprite>($"drone_hangar_bg_{idx}");
+            string[] paths = new string[]
+            {
+                System.IO.Path.Combine(Application.dataPath, $"Sprites/drone_hangar_bg_{idx}.jpg"),
+                System.IO.Path.Combine(Application.dataPath, $"Resources/drone_hangar_bg_{idx}.jpg"),
+                System.IO.Path.Combine(Application.dataPath, $"Sprites/drone_hangar_bg_{idx}.png"),
+                System.IO.Path.Combine(Application.dataPath, $"Resources/drone_hangar_bg_{idx}.png")
+            };
+
+            foreach (var p in paths)
+            {
+                if (System.IO.File.Exists(p))
+                {
+                    byte[] bytes = System.IO.File.ReadAllBytes(p);
+                    Texture2D tex = new Texture2D(2, 2, TextureFormat.RGB24, false);
+                    if (tex.LoadImage(bytes))
+                    {
+                        tex.wrapMode = TextureWrapMode.Clamp;
+                        sp = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f));
+                        break;
+                    }
+                }
+            }
         }
 
         if (sp != null)
@@ -339,33 +338,32 @@ public class HangarUI : MonoBehaviour
             return cached;
 
         int idx = (int)type;
-        string[] paths = new string[]
-        {
-            System.IO.Path.Combine(Application.dataPath, $"Sprites/hangar_bg_{idx}.jpg"),
-            System.IO.Path.Combine(Application.dataPath, $"Resources/hangar_bg_{idx}.jpg"),
-            System.IO.Path.Combine(Application.dataPath, $"Sprites/hangar_bg_{idx}.png"),
-            System.IO.Path.Combine(Application.dataPath, $"Resources/hangar_bg_{idx}.png")
-        };
-
-        Sprite sp = null;
-        foreach (var p in paths)
-        {
-            if (System.IO.File.Exists(p))
-            {
-                byte[] bytes = System.IO.File.ReadAllBytes(p);
-                Texture2D tex = new Texture2D(2, 2, TextureFormat.RGB24, false);
-                if (tex.LoadImage(bytes))
-                {
-                    tex.wrapMode = TextureWrapMode.Clamp;
-                    sp = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f));
-                    break;
-                }
-            }
-        }
-
+        // Öncelik Resources.Load (GPU'ya hazır import edilmiş Sprite -> 0ms takılma); yoksa diskten fallback
+        Sprite sp = Resources.Load<Sprite>($"hangar_bg_{idx}");
         if (sp == null)
         {
-            sp = Resources.Load<Sprite>($"hangar_bg_{idx}");
+            string[] paths = new string[]
+            {
+                System.IO.Path.Combine(Application.dataPath, $"Sprites/hangar_bg_{idx}.jpg"),
+                System.IO.Path.Combine(Application.dataPath, $"Resources/hangar_bg_{idx}.jpg"),
+                System.IO.Path.Combine(Application.dataPath, $"Sprites/hangar_bg_{idx}.png"),
+                System.IO.Path.Combine(Application.dataPath, $"Resources/hangar_bg_{idx}.png")
+            };
+
+            foreach (var p in paths)
+            {
+                if (System.IO.File.Exists(p))
+                {
+                    byte[] bytes = System.IO.File.ReadAllBytes(p);
+                    Texture2D tex = new Texture2D(2, 2, TextureFormat.RGB24, false);
+                    if (tex.LoadImage(bytes))
+                    {
+                        tex.wrapMode = TextureWrapMode.Clamp;
+                        sp = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f));
+                        break;
+                    }
+                }
+            }
         }
 
         if (sp != null)
