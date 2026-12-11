@@ -57,6 +57,8 @@ public class PlaneVisualEffects : MonoBehaviour
     private void LockPlaneRotation()
     {
         if (_pc == null) return;
+        var maneuvers = GetComponent<PlayerCombatManeuvers>();
+        if (maneuvers != null && maneuvers.isDodging) return;
         float targetZ = _pc.isPlayer1 ? 0f : 180f;
         transform.rotation = Quaternion.Euler(0f, 0f, targetZ);
     }

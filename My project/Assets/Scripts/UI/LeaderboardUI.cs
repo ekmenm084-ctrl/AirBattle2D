@@ -104,11 +104,14 @@ public class LeaderboardUI : MonoBehaviour
         return null;
     }
 
+    public bool IsOpen => _panelRoot != null && _panelRoot.activeInHierarchy;
+
     public void OpenLeaderboard(LeaderboardManager.BoardMode mode = LeaderboardManager.BoardMode.Endless, Action onClose = null)
     {
         _currentMode = mode;
         _onCloseCallback = onClose;
 
+        gameObject.SetActive(true);
         EnsurePanelStructure();
 
         if (_panelRoot != null)
@@ -125,6 +128,7 @@ public class LeaderboardUI : MonoBehaviour
     {
         if (_panelRoot != null)
             _panelRoot.SetActive(false);
+        gameObject.SetActive(false);
 
         var cb = _onCloseCallback;
         _onCloseCallback = null;
@@ -137,6 +141,8 @@ public class LeaderboardUI : MonoBehaviour
         _onCloseCallback = null;
         if (_panelRoot != null)
             _panelRoot.SetActive(false);
+        if (gameObject != null)
+            gameObject.SetActive(false);
     }
 
     private void EnsurePanelStructure()
@@ -311,9 +317,10 @@ public class LeaderboardUI : MonoBehaviour
     private void OnNextMissionClicked()
     {
         CloseDirectly();
-        MainMenuManager menu = FindAnyObjectByType<MainMenuManager>();
+        MainMenuManager menu = MainMenuManager.Instance ?? FindAnyObjectByType<MainMenuManager>(FindObjectsInactive.Include);
         if (menu != null)
         {
+            menu.gameObject.SetActive(true);
             menu.OpenModesPanel();
         }
     }

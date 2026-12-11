@@ -176,6 +176,10 @@ public class CratesUI : MonoBehaviour
         if (this == null) return;
         try
         {
+            StopAllCoroutines();
+            _isOpeningCrate = false;
+            if (_cinematicOverlayObj != null)
+                _cinematicOverlayObj.SetActive(false);
             if (_panelRoot != null)
                 _panelRoot.SetActive(false);
             if (gameObject != null)

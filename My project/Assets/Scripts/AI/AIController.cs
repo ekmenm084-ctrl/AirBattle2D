@@ -196,6 +196,8 @@ public class AIController : MonoBehaviour
         }
     }
 
+    private static Material _cachedSniperLineMat;
+
     private void EnsureSniperLine()
     {
         if (_sniperSightLine != null) return;
@@ -205,8 +207,12 @@ public class AIController : MonoBehaviour
         _sniperSightLine.useWorldSpace = true;
         _sniperSightLine.positionCount = 2;
         _sniperSightLine.sortingOrder = 14;
-        Shader shader = Shader.Find("Sprites/Default");
-        if (shader != null) _sniperSightLine.material = new Material(shader);
+        if (_cachedSniperLineMat == null)
+        {
+            Shader shader = Shader.Find("Sprites/Default");
+            if (shader != null) _cachedSniperLineMat = new Material(shader);
+        }
+        if (_cachedSniperLineMat != null) _sniperSightLine.sharedMaterial = _cachedSniperLineMat;
         _sniperSightLine.enabled = false;
     }
 

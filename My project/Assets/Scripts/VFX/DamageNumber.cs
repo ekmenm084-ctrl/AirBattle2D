@@ -60,6 +60,10 @@ public class DamageNumber : MonoBehaviour
         {
             // Savaşta oyuncunun kendi uçağında beliren hasar yazıları kaldırılmıştır (can barı ve kıvılcım yeterlidir)
             gameObject.SetActive(false);
+            if (_manager != null)
+            {
+                _manager.ReturnToPool(this);
+            }
             return;
         }
         else if (isCrit)

@@ -144,12 +144,20 @@ public class GameManager : MonoBehaviour
 
         if (plane1Health != null)
         {
-            var p1Controller = plane1Health.GetComponent<PlaneController>();
-            if (p1Controller != null)
+            if (isOnline)
             {
-                HangarManager.EnsureInstance()?.ApplyActiveAircraftStats(p1Controller, isActualCombatStart: true);
+                DroneManager.EnsureInstance()?.ClearDrones();
+                PlayerUpgradeManager.Instance?.ResetUpgrades();
             }
-            DroneManager.EnsureInstance()?.SpawnDronesForPlayer(plane1Health.transform);
+            else
+            {
+                var p1Controller = plane1Health.GetComponent<PlaneController>();
+                if (p1Controller != null)
+                {
+                    HangarManager.EnsureInstance()?.ApplyActiveAircraftStats(p1Controller, isActualCombatStart: true);
+                }
+                DroneManager.EnsureInstance()?.SpawnDronesForPlayer(plane1Health.transform);
+            }
         }
 
         Canvas mainCanvas = FindObjectOfType<Canvas>();
@@ -304,7 +312,7 @@ public class GameManager : MonoBehaviour
     {
         if (CurrentMode == GameMode.Hardcore)
         {
-            return $"HARDCORE BOSS #{index}";
+            return $"DEMİR KANAT BOSS #{index}";
         }
         int effectiveIndex = GetEffectiveWaveIndex(index);
         return StoryCampaignManager.GetPlaneTitle(effectiveIndex);
@@ -476,7 +484,7 @@ public class GameManager : MonoBehaviour
 
             if (CurrentMode == GameMode.Hardcore)
             {
-                gameUI?.ShowWaveAlert($"[!] HARDCORE BOSS #{waveIndex} GİRDİ! [!]\n<color=#FF2222>ZIRH: {hp} HP • TEK CANIN VAR!</color>", new Color(1f, 0.2f, 0.2f), 2.2f);
+                gameUI?.ShowWaveAlert($"[!] DEMİR KANAT BOSS #{waveIndex} GİRDİ! [!]\n<color=#FF2222>ZIRH: {hp} HP • TEK CANIN VAR!</color>", new Color(1f, 0.2f, 0.2f), 2.2f);
                 CameraShake.Shake(0.28f, 0.35f);
                 AudioManager.Instance?.PlayExplosion(isBoss: true);
                 AudioManager.Instance?.PlayWarningAlarm();
@@ -581,7 +589,7 @@ public class GameManager : MonoBehaviour
                 }
 
                 gameEnded = true;
-                OpenGameOverModal(isVictory: true, customTitle: "OYUNCU 2 KAZANDI", customSubtitle: "2 OYUNCULU DÜELLO SONA ERDİ", delay: 0.6f);
+                OpenGameOverModal(isVictory: true, customTitle: "OYUNCU 2 KAZANDI", customSubtitle: "İKİLİ TAKTİK DÜELLO SONA ERDİ", delay: 0.6f);
                 return;
             }
 
@@ -679,7 +687,7 @@ public class GameManager : MonoBehaviour
             }
 
             gameEnded = true;
-            OpenGameOverModal(isVictory: true, customTitle: "OYUNCU 1 KAZANDI", customSubtitle: "2 OYUNCULU DÜELLO SONA ERDİ", delay: 0.6f);
+            OpenGameOverModal(isVictory: true, customTitle: "OYUNCU 1 KAZANDI", customSubtitle: "İKİLİ TAKTİK DÜELLO SONA ERDİ", delay: 0.6f);
         }
         else
         {
@@ -1054,7 +1062,7 @@ public class GameManager : MonoBehaviour
         LeaderboardManager.EnsureInstance()?.SubmitScore(LeaderboardManager.BoardMode.BossRush, 4, 0f, "BOSS");
 
         AudioManager.Instance?.PlayRewardFanfare();
-        OpenGameOverModal(isVictory: true, customTitle: "BOSS RUSH ZAFERİ", customSubtitle: "TÜM DEV BOSSLAR İMHA EDİLDİ", delay: 0.2f);
+        OpenGameOverModal(isVictory: true, customTitle: "AS FİLOSU ZAFERİ", customSubtitle: "TÜM KOMUTA BOSSLARI İMHA EDİLDİ", delay: 0.2f);
     }
 
     // ==========================================
@@ -1100,7 +1108,7 @@ public class GameManager : MonoBehaviour
         }
 
         var gameUI = FindObjectOfType<GameUI>();
-        gameUI?.ShowWaveAlert("[!] [MERMİ CEHENNEMİ BAŞLADI!] [!]\n<color=#FF4081>NE KADAR DAYANABİLİRSİN? HAYATTA KAL!</color>", new Color(1f, 0.2f, 0.5f), 2.8f);
+        gameUI?.ShowWaveAlert("[!] [YOĞUN ATEŞ HATTI BAŞLADI!] [!]\n<color=#FF4081>ATEŞ BARAJINDAN SIYRIL VE HAYATTA KAL!</color>", new Color(1f, 0.2f, 0.5f), 2.8f);
 
         if (_bulletHellCoroutine != null) StopCoroutine(_bulletHellCoroutine);
         _bulletHellCoroutine = StartCoroutine(BulletHellDirectorRoutine());
@@ -1251,7 +1259,7 @@ public class GameManager : MonoBehaviour
         currentPlaneIndex = 1;
 
         var gameUI = FindObjectOfType<GameUI>();
-        gameUI?.ShowWaveAlert("[ZAMAN] [ZAMAN TAARRUZU BAŞLADI!]\n<color=#FFD54F>60 SANİYEN VAR! DÜŞMANLARI HIZLA AVLA!</color>", new Color(1f, 0.85f, 0.2f), 2.5f);
+        gameUI?.ShowWaveAlert("[ÖNLEME] [YILDIRIM ÖNLEME BAŞLADI!]\n<color=#FFD54F>60 SANİYEN VAR! HEDEFLERİ HIZLA İMHA ET!</color>", new Color(1f, 0.85f, 0.2f), 2.5f);
 
         ApplyEnemyWave(1);
 
@@ -1302,7 +1310,7 @@ public class GameManager : MonoBehaviour
 
         if (isTimeUp)
         {
-            OpenGameOverModal(isVictory: false, customTitle: "SÜRE DOLDU", customSubtitle: "ZAMAN TAARRUZU SONLANDI", delay: 0.25f);
+            OpenGameOverModal(isVictory: false, customTitle: "SÜRE DOLDU", customSubtitle: "YILDIRIM ÖNLEME SONLANDI", delay: 0.25f);
         }
         else
         {
@@ -1455,16 +1463,16 @@ public class GameManager : MonoBehaviour
 
             case GameMode.Endless:
                 int bestWave = ProfileManager.GetInt("AirBattle_EndlessHighScore", 1);
-                title = "SONSUZ İT DALAŞI";
-                subtitle = $"SINIRSIZ HAVA AKINI • EN İYİ REKOR: DALGA {bestWave}";
-                desc = "Düşmanlar aralıksız ve her dalgada güçlenerek geliyor! Her 20. Boss'ta +1 Can Hakkı kazanırsın!";
+                title = "SONSUZ HAVA HAREKÂTI";
+                subtitle = $"KESİNTİSİZ HAVA TAARRUZU • EN İYİ REKOR: DALGA {bestWave}";
+                desc = "Düşman filoları aralıksız ve güçlenerek saldırıyor! Her 20. Boss imhasında +1 Can Hakkı kazanırsın!";
                 color = new Color(0.2f, 0.95f, 0.4f);
                 break;
 
             case GameMode.BossRush:
-                title = "BOSS RUSH (DEVLER LİGİ)";
-                subtitle = "4 AMANSIZ SAVAŞ MAKİNESİ ARKA ARKAYA";
-                desc = "Sıradan uçaklar yok, sadece 4 dev Boss! Finalde Kırmızı Bölge Alarmı ve Dev Boss seni bekliyor!";
+                title = "AS FİLOSU TAARRUZU";
+                subtitle = "4 SEÇKİN KOMUTA JETİ ARKA ARKAYA";
+                desc = "Standart devriye uçakları yok, yalnızca 4 elit Boss! Finalde Kırmızı Bölge Alarmı seni bekliyor!";
                 color = new Color(1f, 0.25f, 0.25f);
                 break;
 
@@ -1472,32 +1480,32 @@ public class GameManager : MonoBehaviour
                 float bestTime = ProfileManager.GetFloat("AirBattle_BulletHellBestTime", 0f);
                 int bm = (int)(bestTime / 60);
                 int bs = (int)(bestTime % 60);
-                title = "MERMİ CEHENNEMİ (BULLET HELL)";
-                subtitle = $"HİPER YOĞUN SALVO KALKAN SAVUNMASI • EN İYİ REKOR: {bm:00}:{bs:00}";
-                desc = "Binlerce merminin arasından sıyrıl, manevra kabiliyetini göster ve Cehennem Kalesini devir!";
+                title = "YOĞUN ATEŞ HATTI";
+                subtitle = $"YÜKSEK YOĞUNLUKLU SALVO BEKA TESTİ • EN İYİ SÜRE: {bm:00}:{bs:00}";
+                desc = "Yoğun mermi barajlarının arasından sıyrıl, manevra kabiliyetini konuştur ve kaleyi düşür!";
                 color = new Color(1f, 0.25f, 0.8f);
                 break;
 
             case GameMode.TimeAttack:
                 int bestKills = ProfileManager.GetInt("AirBattle_TimeAttackHighScore", 0);
-                title = "ZAMAN TAARRUZU (TIME ATTACK)";
-                subtitle = $"60 SANİYELİK YILDIRIM OPERASYONU • EN İYİ REKOR: {bestKills} İMHA";
-                desc = "Süre daralıyor! 60 saniye içinde indirebildiğin kadar uçak avla, her imhada ek süre kazan!";
+                title = "YILDIRIM ÖNLEME";
+                subtitle = $"60 SANİYELİK HIZLI ÖNLEME HAREKÂTI • REKOR: {bestKills} İMHA";
+                desc = "Süre işliyor! 60 saniye içinde indirebildiğin kadar hedef imha et, her imhada ek görev süresi kazan!";
                 color = new Color(1f, 0.85f, 0.2f);
                 break;
 
             case GameMode.Hardcore:
                 int bestHc = ProfileManager.GetInt("AirBattle_HardcoreHighScore", 0);
-                title = "[!] HARDCORE MODU [!]";
-                subtitle = $"TEK CAN • 200 HP GÖVDE • EN İYİ REKOR: {bestHc} BOSS";
-                desc = "Her gelen düşman bir öncekinden daha zırhlı ve güçlü bir Boss! İkinci bir şansın yok, tek canla savaş!";
+                title = "DEMİR KANAT: TEK CAN";
+                subtitle = $"TEK CAN • 200 HP ZIRHLI GÖVDE • REKOR: {bestHc} BOSS";
+                desc = "Her gelen düşman bir öncekinden daha zırhlı ve güçlü bir Boss! İkinci şans yok, tek canla savaş!";
                 color = new Color(1f, 0.18f, 0.18f);
                 break;
 
             case GameMode.TwoPlayer:
-                title = "2 OYUNCULU İT DALAŞI";
-                subtitle = "AYNI CİHAZDA ÇİFT KONTROLLÜ HAVA DÜELLOSU";
-                desc = "Mavi Kanat (P1) vs Kırmızı Avcı (P2)! Gökyüzünün tek ve mutlak hâkimi kim olacak?";
+                title = "İKİLİ TAKTİK DÜELLO";
+                subtitle = "AYNI CİHAZDA ÇİFT PİLOT HAVA DÜELLOSU";
+                desc = "Mavi Kanat (P1) vs Kırmızı Avcı (P2)! Gökyüzünün mutlak hâkimi kim olacak?";
                 color = new Color(0.35f, 0.75f, 1f);
                 break;
 

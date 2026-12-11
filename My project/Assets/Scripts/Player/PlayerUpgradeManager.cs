@@ -74,6 +74,19 @@ public class PlayerUpgradeManager : MonoBehaviour
             SetupShieldVisual();
     }
 
+    public void ResetUpgrades()
+    {
+        hasShield = false;
+        currentShield = 0f;
+        weaponLevel = 1;
+        armorLevel = 0;
+        rapidFireLevel = 0;
+        thrusterLevel = 0;
+        extraLivesGranted = 0;
+        if (_shieldVisualObj != null)
+            _shieldVisualObj.SetActive(false);
+    }
+
     [Header("Yükseltme Seviyeleri")]
     public int weaponLevel = 1;        // 1: Tekli, 2: Çiftli, 3: Üçlü, 4+: Süper Üçlü
     public int armorLevel = 0;         // Her seviye +60 Max HP & Tamir

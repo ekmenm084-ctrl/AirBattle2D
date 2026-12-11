@@ -135,11 +135,15 @@ public class HangarUI : MonoBehaviour
         return HangarManager.GetAircraftSprite(type);
     }
 
-    // Tab 2: Destek Droneları (1:1 3D İHA/SİHA Hangar Vitrini & Karusel)
+    // Tab 2: Destek Droneları (1:1 3D İHA/SİHA Hangar Vitrini & Karusel - Uçak Vitrini ile Birebir Düzen)
     private Image _panelBgImg;
     private int _droneCarouselStartIndex = 0;
     private DroneCompanion.DroneType _currentShowcaseDrone = DroneCompanion.DroneType.MK1_Scout;
-    private TextMeshProUGUI _droneHudHeaderTMP;
+    private GameObject _droneHudDynamicOverlay;
+    private TextMeshProUGUI _droneHudNameTMP;
+    private TextMeshProUGUI _droneHudRoleTMP;
+    private TextMeshProUGUI _droneHudTraitTMP;
+    private TextMeshProUGUI _droneHudTierTMP;
     private Image _droneSpeedFill, _droneManeuverFill, _droneArmorFill, _droneFirepowerFill;
     private TextMeshProUGUI _droneSpeedValTMP, _droneManeuverValTMP, _droneArmorValTMP, _droneFirepowerValTMP;
     private Button _droneActionLeftBtn, _droneActionRightBtn;
@@ -218,7 +222,8 @@ public class HangarUI : MonoBehaviour
         if (fullCard != null && fullCard.texture != null)
         {
             Texture2D cTex = fullCard.texture;
-            int cx = Mathf.Clamp(16, 0, cTex.width - 10);
+            int marginX = cTex.width >= 310 ? 45 : 16;
+            int cx = Mathf.Clamp(marginX, 0, cTex.width - 10);
             int cy = Mathf.Clamp(56, 0, cTex.height - 10);
             int cw = Mathf.Clamp(236, 10, cTex.width - cx);
             int ch = Mathf.Clamp(96, 10, cTex.height - cy);
@@ -230,6 +235,52 @@ public class HangarUI : MonoBehaviour
     }
 
     private static Sprite _droneHangarBgSprite;
+    private static readonly System.Collections.Generic.Dictionary<DroneCompanion.DroneType, Sprite> _droneAircraftBgSprites
+        = new System.Collections.Generic.Dictionary<DroneCompanion.DroneType, Sprite>();
+
+    public static Sprite GetDroneHangarBgSpriteForDrone(DroneCompanion.DroneType type)
+    {
+        if (_droneAircraftBgSprites.TryGetValue(type, out Sprite cached) && cached != null)
+            return cached;
+
+        int idx = Mathf.Clamp((int)type - 1, 0, 4);
+        string[] paths = new string[]
+        {
+            System.IO.Path.Combine(Application.dataPath, $"Sprites/drone_hangar_bg_{idx}.jpg"),
+            System.IO.Path.Combine(Application.dataPath, $"Resources/drone_hangar_bg_{idx}.jpg"),
+            System.IO.Path.Combine(Application.dataPath, $"Sprites/drone_hangar_bg_{idx}.png"),
+            System.IO.Path.Combine(Application.dataPath, $"Resources/drone_hangar_bg_{idx}.png")
+        };
+
+        Sprite sp = null;
+        foreach (var p in paths)
+        {
+            if (System.IO.File.Exists(p))
+            {
+                byte[] bytes = System.IO.File.ReadAllBytes(p);
+                Texture2D tex = new Texture2D(2, 2, TextureFormat.RGB24, false);
+                if (tex.LoadImage(bytes))
+                {
+                    tex.wrapMode = TextureWrapMode.Clamp;
+                    sp = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f));
+                    break;
+                }
+            }
+        }
+
+        if (sp == null)
+        {
+            sp = Resources.Load<Sprite>($"drone_hangar_bg_{idx}");
+        }
+
+        if (sp != null)
+        {
+            _droneAircraftBgSprites[type] = sp;
+            return sp;
+        }
+
+        return GetDroneHangarBgSprite();
+    }
     public static Sprite GetDroneHangarBgSprite()
     {
         if (_droneHangarBgSprite != null) return _droneHangarBgSprite;
@@ -279,6 +330,53 @@ public class HangarUI : MonoBehaviour
     }
 
     private static Sprite _hangarBgSprite;
+    private static readonly System.Collections.Generic.Dictionary<HangarManager.AircraftType, Sprite> _hangarAircraftBgSprites
+        = new System.Collections.Generic.Dictionary<HangarManager.AircraftType, Sprite>();
+
+    public static Sprite GetHangarBgSpriteForAircraft(HangarManager.AircraftType type)
+    {
+        if (_hangarAircraftBgSprites.TryGetValue(type, out Sprite cached) && cached != null)
+            return cached;
+
+        int idx = (int)type;
+        string[] paths = new string[]
+        {
+            System.IO.Path.Combine(Application.dataPath, $"Sprites/hangar_bg_{idx}.jpg"),
+            System.IO.Path.Combine(Application.dataPath, $"Resources/hangar_bg_{idx}.jpg"),
+            System.IO.Path.Combine(Application.dataPath, $"Sprites/hangar_bg_{idx}.png"),
+            System.IO.Path.Combine(Application.dataPath, $"Resources/hangar_bg_{idx}.png")
+        };
+
+        Sprite sp = null;
+        foreach (var p in paths)
+        {
+            if (System.IO.File.Exists(p))
+            {
+                byte[] bytes = System.IO.File.ReadAllBytes(p);
+                Texture2D tex = new Texture2D(2, 2, TextureFormat.RGB24, false);
+                if (tex.LoadImage(bytes))
+                {
+                    tex.wrapMode = TextureWrapMode.Clamp;
+                    sp = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f));
+                    break;
+                }
+            }
+        }
+
+        if (sp == null)
+        {
+            sp = Resources.Load<Sprite>($"hangar_bg_{idx}");
+        }
+
+        if (sp != null)
+        {
+            _hangarAircraftBgSprites[type] = sp;
+            return sp;
+        }
+
+        return GetHangarBgSprite();
+    }
+
     public static Sprite GetHangarBgSprite()
     {
         if (_hangarBgSprite != null) return _hangarBgSprite;
@@ -445,6 +543,13 @@ public class HangarUI : MonoBehaviour
 
         HangarManager hm = HangarManager.EnsureInstance();
         _currentShowcaseType = (hm != null) ? hm.activeAircraft : HangarManager.AircraftType.F16Viper;
+        if (hm != null)
+        {
+            if (hm.leftDroneType != DroneCompanion.DroneType.None)
+                _currentShowcaseDrone = hm.leftDroneType;
+            else if (hm.rightDroneType != DroneCompanion.DroneType.None)
+                _currentShowcaseDrone = hm.rightDroneType;
+        }
 
         SwitchTab(targetTab);
         RefreshAllVisuals();
@@ -489,7 +594,9 @@ public class HangarUI : MonoBehaviour
         if (_dronesContainer != null) _dronesContainer.SetActive(tab == HangarTab.Drones);
         if (_panelBgImg != null)
         {
-            _panelBgImg.sprite = (tab == HangarTab.Drones) ? GetDroneHangarBgSprite() : GetHangarBgSprite();
+            _panelBgImg.sprite = (tab == HangarTab.Drones)
+                ? GetDroneHangarBgSpriteForDrone(_currentShowcaseDrone)
+                : GetHangarBgSpriteForAircraft(_currentShowcaseType);
         }
 
         UpdateTabButtonVisual(_tabPlanesBtn, "UÇAK FİLOSU", tab == HangarTab.Planes);
@@ -550,7 +657,7 @@ public class HangarUI : MonoBehaviour
         MakeFullScreenRect(GetRect(_panelRoot));
 
         _panelBgImg = _panelRoot.AddComponent<Image>();
-        _panelBgImg.sprite = GetHangarBgSprite();
+        _panelBgImg.sprite = GetHangarBgSpriteForAircraft(_currentShowcaseType);
         _panelBgImg.color = Color.white;
         _panelBgImg.raycastTarget = false;
 
@@ -1087,6 +1194,16 @@ public class HangarUI : MonoBehaviour
     public void SelectShowcaseAircraft(HangarManager.AircraftType type)
     {
         _currentShowcaseType = type;
+        int currentAircraftIdx = System.Array.IndexOf(_allAircraftList, type);
+        if (currentAircraftIdx >= 0)
+        {
+            if (currentAircraftIdx < _carouselStartIndex) _carouselStartIndex = currentAircraftIdx;
+            else if (currentAircraftIdx >= _carouselStartIndex + 4) _carouselStartIndex = currentAircraftIdx - 3;
+        }
+        if (_panelBgImg != null && _currentTab == HangarTab.Planes)
+        {
+            _panelBgImg.sprite = GetHangarBgSpriteForAircraft(type);
+        }
         HangarManager hm = HangarManager.EnsureInstance();
         int playerLevel = PlayerProfileManager.EnsureInstance()?.level ?? 1;
 
@@ -1315,103 +1432,38 @@ public class HangarUI : MonoBehaviour
         }
     }
 
-    // ==================== TAB 2: DESTEK DRONELARI (1:1 3D İHA/SİHA HANGAR VİTRİNİ & KARUSEL) ====================
+    // ==================== TAB 2: DESTEK DRONELARI (UÇAK FİLOSU İLE BİREBİR AYNI VİTRİN DÜZENİ) ====================
     private void BuildDronesContainer()
     {
         _dronesContainer = new GameObject("DronesContainer", typeof(RectTransform));
         _dronesContainer.transform.SetParent(_panelRoot.transform, false);
         MakeFullScreenRect(GetRect(_dronesContainer));
 
-        // 1. Sol Alt "TEKNİK ÖZELLİKLER" Kutusu (Arka plan görselindeki x=108..552, y=747..951 çerçevesinin tam içi)
-        GameObject droneHudBox = new GameObject("DroneSpecsHudBox", typeof(RectTransform));
-        droneHudBox.transform.SetParent(_dronesContainer.transform, false);
-        RectTransform hudRt = GetRect(droneHudBox);
-        SetNormalizedRect1080p(hudRt, new Vector2(-630.0f, -309.0f), new Vector2(444.0f, 204.0f));
+        // 1. Orta Sol ve Sağ Navigasyon Okları (Dronelar arasında geçiş - Uçak Vitrini ile birebir aynı koordinat)
+        FormatPixelExactButton(
+            "DroneMidArrowLeft",
+            _dronesContainer.transform,
+            new Vector2(-743.5f, 58.0f),
+            new Vector2(48.0f, 56.0f),
+            new Color(0f, 0.85f, 1f, 0.25f),
+            new Color(0f, 0.7f, 0.95f, 0.45f),
+            () => CycleShowcaseDrone(-1));
 
-        // Başlık ("TEKNİK ÖZELLİKLER" - Tıklayınca 3D Drone Detay Modalını Açar)
-        GameObject headerBtnObj = new GameObject("HeaderSpecsBtn", typeof(RectTransform));
-        headerBtnObj.transform.SetParent(droneHudBox.transform, false);
-        RectTransform hBtnRt = GetRect(headerBtnObj);
-        hBtnRt.anchorMin = new Vector2(0.04f, 0.76f);
-        hBtnRt.anchorMax = new Vector2(0.96f, 0.96f);
-        hBtnRt.offsetMin = Vector2.zero;
-        hBtnRt.offsetMax = Vector2.zero;
+        FormatPixelExactButton(
+            "DroneMidArrowRight",
+            _dronesContainer.transform,
+            new Vector2(743.5f, 58.0f),
+            new Vector2(48.0f, 56.0f),
+            new Color(0f, 0.85f, 1f, 0.25f),
+            new Color(0f, 0.7f, 0.95f, 0.45f),
+            () => CycleShowcaseDrone(1));
 
-        Image hBtnBg = headerBtnObj.AddComponent<Image>();
-        hBtnBg.color = new Color(1f, 1f, 1f, 0.01f);
-        Button hBtn = headerBtnObj.AddComponent<Button>();
-        hBtn.targetGraphic = hBtnBg;
-        hBtn.onClick.AddListener(() => OpenDroneSpecsModal(_currentShowcaseDrone));
-
-        _droneHudHeaderTMP = CreateButtonTMP(headerBtnObj, "TEKNİK ÖZELLİKLER");
-        _droneHudHeaderTMP.fontSize = 18.5f;
-        _droneHudHeaderTMP.characterSpacing = 1.4f;
-        _droneHudHeaderTMP.color = new Color(0.92f, 0.96f, 1f);
-
-        // Başlık Altı İnce Ayırıcı Çizgi
-        GameObject divObj = new GameObject("HeaderDivider", typeof(RectTransform));
-        divObj.transform.SetParent(droneHudBox.transform, false);
-        RectTransform divRt = GetRect(divObj);
-        divRt.anchorMin = new Vector2(0.05f, 0.735f);
-        divRt.anchorMax = new Vector2(0.95f, 0.745f);
-        divRt.offsetMin = Vector2.zero;
-        divRt.offsetMax = Vector2.zero;
-        Image divImg = divObj.AddComponent<Image>();
-        divImg.color = new Color(0.25f, 0.55f, 0.78f, 0.65f);
-        divImg.raycastTarget = false;
-
-        // 4 Dinamik Özellik Çubuğu (Hız, Manevra, Zırh, Ateş Gücü - Görseldekiyle birebir aynı dizilim)
-        _droneSpeedFill = CreateStatBarRow(droneHudBox.transform, "Hız", 0.62f, out _droneSpeedValTMP);
-        _droneManeuverFill = CreateStatBarRow(droneHudBox.transform, "Manevra", 0.46f, out _droneManeuverValTMP);
-        _droneArmorFill = CreateStatBarRow(droneHudBox.transform, "Zırh", 0.30f, out _droneArmorValTMP);
-        _droneFirepowerFill = CreateStatBarRow(droneHudBox.transform, "Ateş Gücü", 0.14f, out _droneFirepowerValTMP);
-
-        // Sol Alt Kutunun Hemen Üstünde Kompakt Kanat Kuşanma / Kilit Açma Barı
-        GameObject actionRowObj = new GameObject("DroneActionRow", typeof(RectTransform));
-        actionRowObj.transform.SetParent(_dronesContainer.transform, false);
-        RectTransform actRowRt = GetRect(actionRowObj);
-        SetNormalizedRect1080p(actRowRt, new Vector2(-630.0f, -186.0f), new Vector2(444.0f, 34.0f));
-
-        // Sol Aksiyon Butonu (Kilit Aç / Sol Kanat Tak)
-        GameObject leftActObj = new GameObject("DroneLeftActionBtn", typeof(RectTransform));
-        leftActObj.transform.SetParent(actionRowObj.transform, false);
-        RectTransform laRt = GetRect(leftActObj);
-        laRt.anchorMin = new Vector2(0.0f, 0.0f);
-        laRt.anchorMax = new Vector2(0.49f, 1.0f);
-        laRt.offsetMin = Vector2.zero;
-        laRt.offsetMax = Vector2.zero;
-        Image laBg = leftActObj.AddComponent<Image>();
-        laBg.sprite = MainMenuManager.GetHudSprite("hud_btn_cyan", new Color(0f, 0.85f, 1f), new Color(0.04f, 0.10f, 0.18f, 0.94f), true);
-        laBg.type = Image.Type.Sliced;
-        _droneActionLeftBtn = leftActObj.AddComponent<Button>();
-        _droneActionLeftBtn.targetGraphic = laBg;
-        _droneActionLeftBtn.onClick.AddListener(OnDroneLeftActionClicked);
-        _droneActionLeftTMP = CreateButtonTMP(leftActObj, "SOL KANAT TAK");
-        _droneActionLeftTMP.fontSize = 13.5f;
-
-        // Sağ Aksiyon Butonu (Teknik Detay / Sağ Kanat Tak)
-        GameObject rightActObj = new GameObject("DroneRightActionBtn", typeof(RectTransform));
-        rightActObj.transform.SetParent(actionRowObj.transform, false);
-        RectTransform raRt = GetRect(rightActObj);
-        raRt.anchorMin = new Vector2(0.51f, 0.0f);
-        raRt.anchorMax = new Vector2(1.0f, 1.0f);
-        raRt.offsetMin = Vector2.zero;
-        raRt.offsetMax = Vector2.zero;
-        Image raBg = rightActObj.AddComponent<Image>();
-        raBg.sprite = MainMenuManager.GetHudSprite("hud_btn_cyan", new Color(0f, 0.85f, 1f), new Color(0.04f, 0.10f, 0.18f, 0.94f), true);
-        raBg.type = Image.Type.Sliced;
-        _droneActionRightBtn = rightActObj.AddComponent<Button>();
-        _droneActionRightBtn.targetGraphic = raBg;
-        _droneActionRightBtn.onClick.AddListener(OnDroneRightActionClicked);
-        _droneActionRightTMP = CreateButtonTMP(rightActObj, "SAĞ KANAT TAK");
-        _droneActionRightTMP.fontSize = 13.5f;
-
-        // 2. Sağ Alt Drone Karuseli Sol ve Sağ Ok Tuşları
+        // 2. Alt Karusel Sol ve Sağ Ok Tuşları (Uçak Vitrini ile birebir aynı koordinat)
         FormatPixelExactButton(
             "DroneCarArrowLeft",
             _dronesContainer.transform,
-            new Vector2(-369.5f, -309.0f),
-            new Vector2(44.0f, 180.0f),
+            new Vector2(-713.0f, -309.0f),
+            new Vector2(48.0f, 180.0f),
             new Color(0f, 0.85f, 1f, 0.25f),
             new Color(0f, 0.7f, 0.95f, 0.45f),
             () => ScrollDroneCarouselWindow(-1));
@@ -1419,21 +1471,27 @@ public class HangarUI : MonoBehaviour
         FormatPixelExactButton(
             "DroneCarArrowRight",
             _dronesContainer.transform,
-            new Vector2(819.0f, -309.0f),
-            new Vector2(44.0f, 180.0f),
+            new Vector2(711.5f, -309.0f),
+            new Vector2(48.0f, 180.0f),
             new Color(0f, 0.85f, 1f, 0.25f),
             new Color(0f, 0.7f, 0.95f, 0.45f),
             () => ScrollDroneCarouselWindow(1));
 
-        // 3. Sağ Alt 4 Drone Kart Slotu (x0 = [624, 906, 1188, 1470], y0 = 747..951 -> size = 268x204, Uçak kartlarıyla aynı Y hizası)
+        // 3. Alt 4 Drone Kart Slotu (Uçak Vitrini ile birebir aynı merkezli 4'lü dizilim)
         Vector2[] dSlotPositions = new Vector2[]
         {
-            new Vector2(-202.0f, -309.0f),
-            new Vector2(80.0f, -309.0f),
-            new Vector2(362.0f, -309.0f),
-            new Vector2(644.0f, -309.0f)
+            new Vector2(-503.0f, -309.0f),
+            new Vector2(-165.5f, -309.0f),
+            new Vector2(169.5f, -309.0f),
+            new Vector2(503.5f, -309.0f)
         };
-        Vector2 dSlotSize = new Vector2(268.0f, 204.0f);
+        Vector2[] dSlotSizes = new Vector2[]
+        {
+            new Vector2(328.0f, 204.0f),
+            new Vector2(326.0f, 204.0f),
+            new Vector2(326.0f, 204.0f),
+            new Vector2(326.0f, 204.0f)
+        };
 
         _droneSlotButtons = new Button[4];
         _droneSlotOverlays = new GameObject[4];
@@ -1451,15 +1509,15 @@ public class HangarUI : MonoBehaviour
                 $"DroneCardSlot_{i}",
                 _dronesContainer.transform,
                 dSlotPositions[i],
-                dSlotSize,
+                dSlotSizes[i],
                 new Color(0f, 0.85f, 1f, 0.08f),
                 new Color(0f, 0.7f, 0.95f, 0.14f),
                 () => OnDroneCardSlotClicked(slotIdx));
 
-            // A) Dinamik 3D Tam Drone Kart Görseli (Karusel sağa kaydırıldığında devreye girer)
+            // A) Dinamik 3D Tam Drone Kart Görseli (Her zaman net 326x204 kart görselini çizer)
             GameObject overlay = new GameObject($"DroneSlotOverlay_{i}", typeof(RectTransform));
             overlay.transform.SetParent(_dronesContainer.transform, false);
-            SetNormalizedRect1080p(GetRect(overlay), dSlotPositions[i], dSlotSize);
+            SetNormalizedRect1080p(GetRect(overlay), dSlotPositions[i], dSlotSizes[i]);
 
             Image oBg = overlay.AddComponent<Image>();
             oBg.type = Image.Type.Simple;
@@ -1468,14 +1526,14 @@ public class HangarUI : MonoBehaviour
 
             _droneSlotOverlays[i] = overlay;
             _droneSlotImages[i] = oBg;
-            overlay.SetActive(false);
+            overlay.SetActive(true);
 
             // B) Sağ Üst Kilit / Açık Rozeti
             GameObject lockBadgeObj = new GameObject($"DroneSlotLockBadge_{i}", typeof(RectTransform));
             lockBadgeObj.transform.SetParent(_dronesContainer.transform, false);
             SetNormalizedRect1080p(
                 GetRect(lockBadgeObj),
-                dSlotPositions[i] + new Vector2(dSlotSize.x * 0.405f, dSlotSize.y * 0.375f),
+                dSlotPositions[i] + new Vector2(dSlotSizes[i].x * 0.415f, dSlotSizes[i].y * 0.375f),
                 new Vector2(38f, 21f));
 
             Image lbBg = lockBadgeObj.AddComponent<Image>();
@@ -1503,7 +1561,7 @@ public class HangarUI : MonoBehaviour
             SetNormalizedRect1080p(
                 GetRect(footerObj),
                 dSlotPositions[i] + new Vector2(0f, -66.0f),
-                new Vector2(dSlotSize.x - 16f, 52f));
+                new Vector2(dSlotSizes[i].x - 24f, 52f));
 
             GameObject fTxtObj = new GameObject("FooterText", typeof(RectTransform));
             fTxtObj.transform.SetParent(footerObj.transform, false);
@@ -1511,9 +1569,9 @@ public class HangarUI : MonoBehaviour
 
             TextMeshProUGUI fTMP = fTxtObj.AddComponent<TextMeshProUGUI>();
             fTMP.font = MainMenuManager.GetTacticalFont();
-            fTMP.fontSize = 12.5f;
+            fTMP.fontSize = 13.5f;
             fTMP.fontStyle = FontStyles.Bold;
-            fTMP.characterSpacing = 1.0f;
+            fTMP.characterSpacing = 1.1f;
             fTMP.lineSpacing = 1.0f;
             fTMP.alignment = TextAlignmentOptions.Center;
             fTMP.color = Color.white;
@@ -1523,16 +1581,179 @@ public class HangarUI : MonoBehaviour
             _droneSlotFooterTMPs[i] = fTMP;
         }
 
-        // Seçili Drone Kartı Çerçevesi (İçi %100 şeffaf parlayan neon çerçeve)
+        // 4. Seçili Drone Kartı Çerçevesi (İçi %100 şeffaf parlayan neon çerçeve)
         _droneSelectionBorderObj = new GameObject("SelectedDroneCardBorder", typeof(RectTransform));
         _droneSelectionBorderObj.transform.SetParent(_dronesContainer.transform, false);
+        SetNormalizedRect1080p(GetRect(_droneSelectionBorderObj), dSlotPositions[0], dSlotSizes[0] + new Vector2(4f, 4f));
         Image selImg = _droneSelectionBorderObj.AddComponent<Image>();
-        selImg.sprite = MainMenuManager.GetHudSprite("hud_hangar_hollow_border_v3", new Color(0f, 0.95f, 1f, 0.95f), new Color(0f, 0f, 0f, 0f), false);
+        selImg.sprite = MainMenuManager.GetHudSprite("hud_hangar_hollow_border_v3", new Color(0f, 0.95f, 1f, 1.0f), new Color(0f, 0f, 0f, 0f), false);
         selImg.type = Image.Type.Sliced;
         selImg.color = Color.white;
         selImg.raycastTarget = false;
 
+        // 5. Sol Orta Dinamik Drone Özellikleri & Kanat Kuşanma HUD Paneli (Uçak Filosu LeftHudDynamicOverlay ile birebir aynı konumda)
+        BuildDroneLeftHudDynamicOverlay();
+
         _dronesContainer.SetActive(false);
+    }
+
+    private void BuildDroneLeftHudDynamicOverlay()
+    {
+        _droneHudDynamicOverlay = new GameObject("DroneLeftHudDynamicOverlay", typeof(RectTransform));
+        _droneHudDynamicOverlay.transform.SetParent(_dronesContainer.transform, false);
+
+        RectTransform hRt = GetRect(_droneHudDynamicOverlay);
+        SetNormalizedRect1080p(hRt, new Vector2(-539.0f, 76.5f), new Vector2(348.0f, 395.0f));
+
+        Image hudBg = _droneHudDynamicOverlay.AddComponent<Image>();
+        hudBg.color = new Color(0f, 0f, 0f, 0f);
+        hudBg.raycastTarget = false;
+
+        // 1. Drone Model Başlığı
+        GameObject titleObj = new GameObject("DroneTitle", typeof(RectTransform));
+        titleObj.transform.SetParent(_droneHudDynamicOverlay.transform, false);
+        RectTransform tRt = GetRect(titleObj);
+        tRt.anchorMin = new Vector2(0.04f, 0.88f);
+        tRt.anchorMax = new Vector2(0.96f, 0.97f);
+        tRt.offsetMin = Vector2.zero;
+        tRt.offsetMax = Vector2.zero;
+
+        _droneHudNameTMP = titleObj.AddComponent<TextMeshProUGUI>();
+        _droneHudNameTMP.font = MainMenuManager.GetTacticalFont();
+        _droneHudNameTMP.fontSize = 20f;
+        _droneHudNameTMP.fontStyle = FontStyles.Bold;
+        _droneHudNameTMP.characterSpacing = 1.8f;
+        _droneHudNameTMP.alignment = TextAlignmentOptions.Center;
+        _droneHudNameTMP.color = Color.white;
+        _droneHudNameTMP.raycastTarget = false;
+
+        // 2. Drone Alt Rol Tanımı
+        GameObject roleObj = new GameObject("DroneRole", typeof(RectTransform));
+        roleObj.transform.SetParent(_droneHudDynamicOverlay.transform, false);
+        RectTransform rRt = GetRect(roleObj);
+        rRt.anchorMin = new Vector2(0.04f, 0.81f);
+        rRt.anchorMax = new Vector2(0.96f, 0.88f);
+        rRt.offsetMin = Vector2.zero;
+        rRt.offsetMax = Vector2.zero;
+
+        _droneHudRoleTMP = roleObj.AddComponent<TextMeshProUGUI>();
+        _droneHudRoleTMP.font = MainMenuManager.GetTacticalFont();
+        _droneHudRoleTMP.fontSize = 12f;
+        _droneHudRoleTMP.fontStyle = FontStyles.Bold;
+        _droneHudRoleTMP.characterSpacing = 1.2f;
+        _droneHudRoleTMP.alignment = TextAlignmentOptions.Center;
+        _droneHudRoleTMP.color = new Color(0.65f, 0.80f, 0.96f);
+        _droneHudRoleTMP.raycastTarget = false;
+
+        // 3. [i] Teknik Özellikler Butonu
+        GameObject specsBtnObj = new GameObject("DroneSpecsBtn", typeof(RectTransform));
+        specsBtnObj.transform.SetParent(_droneHudDynamicOverlay.transform, false);
+        RectTransform sRt = GetRect(specsBtnObj);
+        sRt.anchorMin = new Vector2(0.08f, 0.68f);
+        sRt.anchorMax = new Vector2(0.92f, 0.79f);
+        sRt.offsetMin = Vector2.zero;
+        sRt.offsetMax = Vector2.zero;
+
+        Image sImg = specsBtnObj.AddComponent<Image>();
+        sImg.sprite = MainMenuManager.GetHudSprite("hud_btn_cyan", new Color(0f, 0.88f, 1f), new Color(0.04f, 0.13f, 0.23f, 0.96f), true);
+        sImg.type = Image.Type.Sliced;
+        sImg.color = Color.white;
+
+        Button sBtn = specsBtnObj.AddComponent<Button>();
+        sBtn.targetGraphic = sImg;
+        sBtn.onClick.AddListener(() => OpenDroneSpecsModal(_currentShowcaseDrone));
+
+        GameObject stObj = new GameObject("Text", typeof(RectTransform));
+        stObj.transform.SetParent(specsBtnObj.transform, false);
+        MakeFullScreenRect(GetRect(stObj));
+        TextMeshProUGUI stTMP = stObj.AddComponent<TextMeshProUGUI>();
+        stTMP.font = MainMenuManager.GetTacticalFont();
+        stTMP.text = "[i] TEKNİK ÖZELLİKLER";
+        stTMP.fontSize = 14.5f;
+        stTMP.fontStyle = FontStyles.Bold;
+        stTMP.characterSpacing = 1.4f;
+        stTMP.alignment = TextAlignmentOptions.Center;
+        stTMP.color = new Color(0.55f, 0.96f, 1f);
+        stTMP.raycastTarget = false;
+
+        // 4. İstatistik Barları (Hız, Manevra, Zırh, Ateş Gücü - Uçaklarla birebir aynı satırlar)
+        _droneSpeedFill = CreateStatBarRow(_droneHudDynamicOverlay.transform, "Hız", 0.59f, out _droneSpeedValTMP);
+        _droneManeuverFill = CreateStatBarRow(_droneHudDynamicOverlay.transform, "Manevra", 0.51f, out _droneManeuverValTMP);
+        _droneArmorFill = CreateStatBarRow(_droneHudDynamicOverlay.transform, "Zırh", 0.43f, out _droneArmorValTMP);
+        _droneFirepowerFill = CreateStatBarRow(_droneHudDynamicOverlay.transform, "Ateş Gücü", 0.35f, out _droneFirepowerValTMP);
+
+        // 5. Otonom Özel Yetenek Satırı
+        GameObject traitObj = new GameObject("DroneUniqueTraitText", typeof(RectTransform));
+        traitObj.transform.SetParent(_droneHudDynamicOverlay.transform, false);
+        RectTransform trRt = GetRect(traitObj);
+        trRt.anchorMin = new Vector2(0.04f, 0.23f);
+        trRt.anchorMax = new Vector2(0.96f, 0.31f);
+        trRt.offsetMin = Vector2.zero;
+        trRt.offsetMax = Vector2.zero;
+
+        _droneHudTraitTMP = traitObj.AddComponent<TextMeshProUGUI>();
+        _droneHudTraitTMP.font = MainMenuManager.GetTacticalFont();
+        _droneHudTraitTMP.fontSize = 11f;
+        _droneHudTraitTMP.fontStyle = FontStyles.Bold;
+        _droneHudTraitTMP.characterSpacing = 0.7f;
+        _droneHudTraitTMP.alignment = TextAlignmentOptions.Center;
+        _droneHudTraitTMP.color = new Color(1f, 0.85f, 0.25f);
+        _droneHudTraitTMP.raycastTarget = false;
+
+        // 6. Kademe & Seviye Rozeti Metni
+        GameObject tierObj = new GameObject("DroneTierBadge", typeof(RectTransform));
+        tierObj.transform.SetParent(_droneHudDynamicOverlay.transform, false);
+        RectTransform tierRt = GetRect(tierObj);
+        tierRt.anchorMin = new Vector2(0.04f, 0.15f);
+        tierRt.anchorMax = new Vector2(0.96f, 0.23f);
+        tierRt.offsetMin = Vector2.zero;
+        tierRt.offsetMax = Vector2.zero;
+
+        _droneHudTierTMP = tierObj.AddComponent<TextMeshProUGUI>();
+        _droneHudTierTMP.font = MainMenuManager.GetTacticalFont();
+        _droneHudTierTMP.fontSize = 13.5f;
+        _droneHudTierTMP.fontStyle = FontStyles.Bold;
+        _droneHudTierTMP.characterSpacing = 1.4f;
+        _droneHudTierTMP.alignment = TextAlignmentOptions.Center;
+        _droneHudTierTMP.color = new Color(0.85f, 0.90f, 0.95f);
+        _droneHudTierTMP.raycastTarget = false;
+
+        // 7. Alt Aksiyon Butonları (Açıkken Sol Kanat / Sağ Kanat yan yana; kilitli/hasarlıyken tek tam genişlik buton)
+        GameObject leftActObj = new GameObject("DroneLeftActionBtn", typeof(RectTransform));
+        leftActObj.transform.SetParent(_droneHudDynamicOverlay.transform, false);
+        RectTransform laRt = GetRect(leftActObj);
+        laRt.anchorMin = new Vector2(0.05f, 0.03f);
+        laRt.anchorMax = new Vector2(0.49f, 0.14f);
+        laRt.offsetMin = Vector2.zero;
+        laRt.offsetMax = Vector2.zero;
+        Image laBg = leftActObj.AddComponent<Image>();
+        laBg.sprite = MainMenuManager.GetHudSprite("hud_btn_cyan", new Color(0f, 0.85f, 1f), new Color(0.04f, 0.10f, 0.18f, 0.95f), true);
+        laBg.type = Image.Type.Sliced;
+        _droneActionLeftBtn = leftActObj.AddComponent<Button>();
+        _droneActionLeftBtn.targetGraphic = laBg;
+        _droneActionLeftBtn.onClick.AddListener(OnDroneLeftActionClicked);
+        _droneActionLeftTMP = CreateButtonTMP(leftActObj, "SOL KANAT");
+        _droneActionLeftTMP.fontSize = 12.5f;
+        _droneActionLeftTMP.characterSpacing = 1.1f;
+
+        GameObject rightActObj = new GameObject("DroneRightActionBtn", typeof(RectTransform));
+        rightActObj.transform.SetParent(_droneHudDynamicOverlay.transform, false);
+        RectTransform raRt = GetRect(rightActObj);
+        raRt.anchorMin = new Vector2(0.51f, 0.03f);
+        raRt.anchorMax = new Vector2(0.95f, 0.14f);
+        raRt.offsetMin = Vector2.zero;
+        raRt.offsetMax = Vector2.zero;
+        Image raBg = rightActObj.AddComponent<Image>();
+        raBg.sprite = MainMenuManager.GetHudSprite("hud_btn_cyan", new Color(0f, 0.85f, 1f), new Color(0.04f, 0.10f, 0.18f, 0.95f), true);
+        raBg.type = Image.Type.Sliced;
+        _droneActionRightBtn = rightActObj.AddComponent<Button>();
+        _droneActionRightBtn.targetGraphic = raBg;
+        _droneActionRightBtn.onClick.AddListener(OnDroneRightActionClicked);
+        _droneActionRightTMP = CreateButtonTMP(rightActObj, "SAĞ KANAT");
+        _droneActionRightTMP.fontSize = 12.5f;
+        _droneActionRightTMP.characterSpacing = 1.1f;
+
+        _droneHudDynamicOverlay.SetActive(true);
     }
 
     private void ScrollDroneCarouselWindow(int direction)
@@ -1636,12 +1857,33 @@ public class HangarUI : MonoBehaviour
     public void SelectShowcaseDrone(DroneCompanion.DroneType type)
     {
         _currentShowcaseDrone = type;
+        int currentDroneIdx = System.Array.IndexOf(_allDroneList, type);
+        if (currentDroneIdx >= 0)
+        {
+            if (currentDroneIdx < _droneCarouselStartIndex) _droneCarouselStartIndex = currentDroneIdx;
+            else if (currentDroneIdx >= _droneCarouselStartIndex + 4) _droneCarouselStartIndex = currentDroneIdx - 3;
+        }
+        if (_panelBgImg != null && _currentTab == HangarTab.Drones)
+        {
+            _panelBgImg.sprite = GetDroneHangarBgSpriteForDrone(type);
+        }
+
         HangarManager hm = HangarManager.EnsureInstance();
         int playerLevel = PlayerProfileManager.EnsureInstance()?.level ?? 1;
         DroneSpecsData data = GetDroneSpecsData(type);
+        int reqLvl = HangarManager.GetDroneRequiredLevel(type);
+        int tier = Mathf.Clamp((int)type, 1, 5);
 
-        if (_droneHudHeaderTMP != null)
-            _droneHudHeaderTMP.text = $"TEKNİK ÖZELLİKLER  <size=80%><color=#00E5FF>[ℹ {data.displayName}]</color></size>";
+        if (_droneHudDynamicOverlay != null)
+            _droneHudDynamicOverlay.SetActive(true);
+        if (_droneHudNameTMP != null)
+            _droneHudNameTMP.text = data.displayName.ToUpper();
+        if (_droneHudRoleTMP != null)
+            _droneHudRoleTMP.text = data.roleTag.ToUpper();
+        if (_droneHudTraitTMP != null)
+            _droneHudTraitTMP.text = $"» {data.perkText.ToUpper()}";
+        if (_droneHudTierTMP != null)
+            _droneHudTierTMP.text = $"KADEME {tier} (SEV. {reqLvl}+)";
 
         // 5 Drone Kademesine Göre Artan Bar Oranları (MK-1 %25 -> MK-2 %44 -> MK-3 %64 -> MK-4 %82 -> MK-5 %100)
         float speedBar = 0.25f, manBar = 0.25f, armorBar = 0.25f, fireBar = 0.25f;
@@ -1671,57 +1913,94 @@ public class HangarUI : MonoBehaviour
         if (_droneArmorValTMP != null) _droneArmorValTMP.text = $"{maxHp:0}HP";
         if (_droneFirepowerValTMP != null) _droneFirepowerValTMP.text = $"{dmgVal:0}DMG";
 
-        // Aksiyon Butonlarını Güncelle
+        // Aksiyon Butonlarını Güncelle (Uçak HUD aksiyon butonu stiliyle uyumlu)
         bool isOwned = (hm != null && hm.IsDroneOwned(type));
         bool isUnlocked = (hm != null && hm.IsDroneUnlocked(type));
         float currentHp = (hm != null) ? hm.GetDroneHealth(type) : maxHp;
-        int reqLvl = HangarManager.GetDroneRequiredLevel(type);
         int cost = HangarManager.GetDroneCost(type);
         int repCost = HangarManager.GetDroneRepairCost(type);
         bool isLeft = (hm != null && hm.leftDroneType == type);
         bool isRight = (hm != null && hm.rightDroneType == type);
+        bool showDualWingButtons = (playerLevel >= reqLvl && isUnlocked && !(isOwned && currentHp <= 0f));
 
         if (_droneActionLeftBtn != null && _droneActionLeftTMP != null)
         {
-            if (playerLevel < reqLvl)
+            RectTransform laRt = GetRect(_droneActionLeftBtn.gameObject);
+            Image laBg = _droneActionLeftBtn.GetComponent<Image>();
+
+            if (showDualWingButtons)
             {
-                _droneActionLeftTMP.text = $"SEV. {reqLvl} KİLİTLİ ({cost:N0}G)";
-                _droneActionLeftTMP.color = new Color(0.95f, 0.55f, 0.55f);
-                _droneActionLeftBtn.interactable = false;
-            }
-            else if (isOwned && currentHp <= 0f)
-            {
-                _droneActionLeftTMP.text = $"ONAR ({repCost:N0}G)";
-                _droneActionLeftTMP.color = Color.yellow;
-                _droneActionLeftBtn.interactable = (hm != null && hm.gold >= repCost);
-            }
-            else if (!isUnlocked)
-            {
-                _droneActionLeftTMP.text = $"KİLİDİ AÇ ({cost:N0}G)";
-                _droneActionLeftTMP.color = Color.yellow;
-                _droneActionLeftBtn.interactable = (hm != null && hm.gold >= cost);
+                if (laRt != null)
+                {
+                    laRt.anchorMin = new Vector2(0.05f, 0.03f);
+                    laRt.anchorMax = new Vector2(0.49f, 0.14f);
+                    laRt.offsetMin = Vector2.zero;
+                    laRt.offsetMax = Vector2.zero;
+                }
+                _droneActionLeftTMP.fontSize = 12f;
+                _droneActionLeftTMP.text = isLeft ? "[AKTİF] SOL" : "SOL KANAT";
+                _droneActionLeftTMP.color = Color.white;
+                _droneActionLeftBtn.interactable = true;
+                if (laBg != null)
+                {
+                    laBg.sprite = isLeft
+                        ? MainMenuManager.GetHudSprite("hud_btn_emerald", new Color(0.18f, 0.85f, 0.45f), new Color(0.04f, 0.14f, 0.08f, 0.95f), true)
+                        : MainMenuManager.GetHudSprite("hud_btn_cyan", new Color(0f, 0.85f, 1f), new Color(0.04f, 0.10f, 0.18f, 0.95f), true);
+                }
             }
             else
             {
-                _droneActionLeftTMP.text = isLeft ? "[AKTİF] SOL KANAT" : "SOL KANAT TAK";
-                _droneActionLeftTMP.color = isLeft ? new Color(0.3f, 1f, 0.5f) : Color.white;
-                _droneActionLeftBtn.interactable = true;
+                if (laRt != null)
+                {
+                    laRt.anchorMin = new Vector2(0.08f, 0.03f);
+                    laRt.anchorMax = new Vector2(0.92f, 0.14f);
+                    laRt.offsetMin = Vector2.zero;
+                    laRt.offsetMax = Vector2.zero;
+                }
+                _droneActionLeftTMP.fontSize = 13.5f;
+
+                if (playerLevel < reqLvl)
+                {
+                    _droneActionLeftTMP.text = $"SEV. {reqLvl} KİLİTLİ ({cost:N0}G)";
+                    _droneActionLeftTMP.color = new Color(0.95f, 0.55f, 0.55f);
+                    _droneActionLeftBtn.interactable = false;
+                    if (laBg != null) laBg.sprite = MainMenuManager.GetHudSprite("hud_btn_slate", new Color(0.45f, 0.25f, 0.30f), new Color(0.10f, 0.05f, 0.07f, 0.95f), true);
+                }
+                else if (isOwned && currentHp <= 0f)
+                {
+                    bool canAffordRep = (hm != null && hm.gold >= repCost);
+                    _droneActionLeftTMP.text = $"ONAR ({repCost:N0}G)";
+                    _droneActionLeftTMP.color = canAffordRep ? Color.yellow : new Color(0.95f, 0.55f, 0.55f);
+                    _droneActionLeftBtn.interactable = canAffordRep;
+                    if (laBg != null) laBg.sprite = MainMenuManager.GetHudSprite(canAffordRep ? "hud_btn_amber" : "hud_btn_slate", canAffordRep ? new Color(1f, 0.82f, 0.2f) : new Color(0.4f, 0.35f, 0.35f), new Color(0.12f, 0.08f, 0.04f, 0.95f), true);
+                }
+                else
+                {
+                    bool canAfford = (hm != null && hm.gold >= cost);
+                    _droneActionLeftTMP.text = $"KİLİDİ AÇ ({cost:N0}G)";
+                    _droneActionLeftTMP.color = canAfford ? Color.yellow : new Color(0.95f, 0.55f, 0.55f);
+                    _droneActionLeftBtn.interactable = canAfford;
+                    if (laBg != null) laBg.sprite = MainMenuManager.GetHudSprite(canAfford ? "hud_btn_amber" : "hud_btn_slate", canAfford ? new Color(1f, 0.82f, 0.2f) : new Color(0.4f, 0.35f, 0.35f), new Color(0.12f, 0.08f, 0.04f, 0.95f), true);
+                }
             }
         }
 
         if (_droneActionRightBtn != null && _droneActionRightTMP != null)
         {
-            if (isUnlocked)
+            _droneActionRightBtn.gameObject.SetActive(showDualWingButtons);
+            if (showDualWingButtons)
             {
-                _droneActionRightTMP.text = isRight ? "[AKTİF] SAĞ KANAT" : "SAĞ KANAT TAK";
-                _droneActionRightTMP.color = isRight ? new Color(0.3f, 1f, 0.5f) : Color.white;
+                Image raBg = _droneActionRightBtn.GetComponent<Image>();
+                _droneActionRightTMP.fontSize = 12f;
+                _droneActionRightTMP.text = isRight ? "[AKTİF] SAĞ" : "SAĞ KANAT";
+                _droneActionRightTMP.color = Color.white;
                 _droneActionRightBtn.interactable = true;
-            }
-            else
-            {
-                _droneActionRightTMP.text = "[ℹ] TEKNİK DETAY";
-                _droneActionRightTMP.color = new Color(0f, 0.92f, 1f);
-                _droneActionRightBtn.interactable = true;
+                if (raBg != null)
+                {
+                    raBg.sprite = isRight
+                        ? MainMenuManager.GetHudSprite("hud_btn_emerald", new Color(0.18f, 0.85f, 0.45f), new Color(0.04f, 0.14f, 0.08f, 0.95f), true)
+                        : MainMenuManager.GetHudSprite("hud_btn_cyan", new Color(0f, 0.85f, 1f), new Color(0.04f, 0.10f, 0.18f, 0.95f), true);
+                }
             }
         }
 
@@ -1732,13 +2011,18 @@ public class HangarUI : MonoBehaviour
     {
         Vector2[] dSlotPositions = new Vector2[]
         {
-            new Vector2(-202.0f, -309.0f),
-            new Vector2(80.0f, -309.0f),
-            new Vector2(362.0f, -309.0f),
-            new Vector2(644.0f, -309.0f)
+            new Vector2(-503.0f, -309.0f),
+            new Vector2(-165.5f, -309.0f),
+            new Vector2(169.5f, -309.0f),
+            new Vector2(503.5f, -309.0f)
         };
-        Vector2 dSlotSize = new Vector2(268.0f, 204.0f);
-        bool hasOffset = (_droneCarouselStartIndex > 0);
+        Vector2[] dSlotSizes = new Vector2[]
+        {
+            new Vector2(328.0f, 204.0f),
+            new Vector2(326.0f, 204.0f),
+            new Vector2(326.0f, 204.0f),
+            new Vector2(326.0f, 204.0f)
+        };
 
         for (int i = 0; i < 4; i++)
         {
@@ -1757,8 +2041,8 @@ public class HangarUI : MonoBehaviour
 
             if (_droneSlotOverlays != null && _droneSlotOverlays[i] != null)
             {
-                _droneSlotOverlays[i].SetActive(hasOffset);
-                if (hasOffset && _droneSlotImages[i] != null)
+                _droneSlotOverlays[i].SetActive(true);
+                if (_droneSlotImages != null && _droneSlotImages[i] != null)
                 {
                     _droneSlotImages[i].sprite = GetDroneFullCardSprite(t);
                 }
@@ -1816,13 +2100,18 @@ public class HangarUI : MonoBehaviour
             if (selectedSlot >= 0)
             {
                 _droneSelectionBorderObj.SetActive(true);
-                SetNormalizedRect1080p(GetRect(_droneSelectionBorderObj), dSlotPositions[selectedSlot], dSlotSize + new Vector2(4f, 4f));
+                SetNormalizedRect1080p(GetRect(_droneSelectionBorderObj), dSlotPositions[selectedSlot], dSlotSizes[selectedSlot] + new Vector2(4f, 4f));
                 _droneSelectionBorderObj.transform.SetAsLastSibling();
             }
             else
             {
                 _droneSelectionBorderObj.SetActive(false);
             }
+        }
+
+        if (_droneHudDynamicOverlay != null)
+        {
+            _droneHudDynamicOverlay.transform.SetAsLastSibling();
         }
     }
 
@@ -1969,7 +2258,7 @@ public class HangarUI : MonoBehaviour
                     displayName = "MK-2 AVCI",
                     roleTag = "SİBER LAZER SALVO İHA",
                     tierTag = "KADEME 2 (SEVİYE 20+)",
-                    hpText = "140 HP (Güçlendirilmiş Zırh)",
+                    hpText = "225 HP (Güçlendirilmiş Zırh)",
                     damageText = "8 Hasar (DMG)",
                     fireRateText = "0.45 Saniye (Çift Namlu)",
                     perkText = "Keskin Siber Lazer & Yüksek İsabet Oranı",
@@ -1981,7 +2270,7 @@ public class HangarUI : MonoBehaviour
                     displayName = "MK-3 TAARRUZ",
                     roleTag = "AĞIR KİNETİK TOP İHA",
                     tierTag = "KADEME 3 (SEVİYE 30+)",
-                    hpText = "180 HP (Ağır Zırh)",
+                    hpText = "360 HP (Ağır Zırh)",
                     damageText = "14 Hasar (DMG)",
                     fireRateText = "0.70 Saniye (Ağır Kinetik)",
                     perkText = "Zırh Delici Mermi & Ağır Baskı Ateşi",
@@ -1993,7 +2282,7 @@ public class HangarUI : MonoBehaviour
                     displayName = "MK-4 VALKYRIE",
                     roleTag = "GÜDÜMLÜ MİKRO ROKET İHA",
                     tierTag = "KADEME 4 (SEVİYE 50+)",
-                    hpText = "220 HP (Yüksek Zırh)",
+                    hpText = "510 HP (Yüksek Zırh)",
                     damageText = "26 Hasar (DMG)",
                     fireRateText = "2.20 Saniye (Roket Salvosu)",
                     perkText = "Isı Güdümlü Takip Eden Mikro Roketler",
@@ -2005,7 +2294,7 @@ public class HangarUI : MonoBehaviour
                     displayName = "MK-5 TİTAN AEGIS",
                     roleTag = "APEX KALKAN & PLAZMA İHA",
                     tierTag = "KADEME 5 (SEVİYE 75+)",
-                    hpText = "300 HP (Plazma Kalkan Zırhı)",
+                    hpText = "750 HP (Plazma Kalkan Zırhı)",
                     damageText = "18 Hasar (DMG Plazma)",
                     fireRateText = "1.20 Saniye & 1.55m Savunma Bariyeri",
                     perkText = "Düşman Mermilerini Yutan Enerji Savunma Kalkanı",
@@ -2018,7 +2307,7 @@ public class HangarUI : MonoBehaviour
                     displayName = "MK-1 İZCİ",
                     roleTag = "HAFİF KEŞİF & DESTEK İHA",
                     tierTag = "KADEME 1 (SEVİYE 1+)",
-                    hpText = "100 HP (Standart Hafif Zırh)",
+                    hpText = "135 HP (Standart Hafif Zırh)",
                     damageText = "5 Hasar (DMG)",
                     fireRateText = "0.65 Saniye (Seri Tekli Atış)",
                     perkText = "Seri Hafif Atış & Düşman Taciz Ateşi",

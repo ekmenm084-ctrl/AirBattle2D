@@ -298,7 +298,7 @@ public class StoryCampaignManager : MonoBehaviour
             else if (camp == CampaignType.SkyMercenary)
                 ShowRadioTransmission("[KARTEL BARONU (FİNAL)]", "Bütün filomu düşürdün ama bu amiral jeti yenilmezdir! Gökyüzünün tek sahibi benim!", new Color(1f, 0.85f, 0.2f));
             else
-                ShowRadioTransmission("[GÖK HAKİMİ AMİRALİ]", "Bütün filomu tek başına yok ettin asker... Ama amiral gemim göklerin efendisidir. Son it dalaşı başlıyor!", new Color(1f, 0.2f, 0.2f));
+                ShowRadioTransmission("[GÖK HAKİMİ AMİRALİ]", "Bütün filomu tek başına yok ettin asker... Ama amiral gemim göklerin efendisidir. Nihai hava muharebesi başlıyor!", new Color(1f, 0.2f, 0.2f));
         }
     }
 
@@ -1066,7 +1066,7 @@ public class StoryCampaignManager : MonoBehaviour
                         new Color(1f, 0.25f, 0.25f),
                         new string[]
                         {
-                            "Efsanevi Tehlike! Göklerin en acımasız paralı askeri Kırmızı Baron it dalaşına katıldı!",
+                            "Efsanevi Tehlike! Göklerin en acımasız paralı askeri Kırmızı Baron hava muharebesine katıldı!",
                             "Kırmızı Baron: 'Uçuş tarzını beğendim... Ama bir ustanın kurşunlarından asla kurtulamazsın!'",
                             "Kontraktör: 'İki efsane karşı karşıya! Göklerin tek bir kralı olabilir, o da sen olacaksın!'"
                         }
@@ -1130,7 +1130,7 @@ public class StoryCampaignManager : MonoBehaviour
                         {
                             "Nihai Alarm! Düşman ordusunun devasa Amiral Savaş Jeti doğrudan başkentin üzerine iniyor!",
                             "Amiral: 'Tüm filomu tek başına düşürdün çocuk... Ama bu amiral jeti göklerin hükümdarıdır!'",
-                            "Karargah: 'Vatanın kaderi bu son it dalaşına bağlı! Bütün gücünü kullan, zafer bizim olmalı!'"
+                            "Karargah: 'Vatanın kaderi bu nihai hava muharebesine bağlı! Bütün gücünü kullan, zafer bizim olmalı!'"
                         }
                     );
             }

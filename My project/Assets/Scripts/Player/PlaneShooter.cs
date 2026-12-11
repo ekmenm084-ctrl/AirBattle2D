@@ -28,10 +28,61 @@ public class PlaneShooter : MonoBehaviour
     private bool _fireRequested = false;
     private Coroutine _recoilCoroutine;
     private Coroutine _overdriveCoroutine;
+    private float _overdriveTimer = 0f;
     public bool isOverdriveActive { get; private set; } = false;
+
+    private bool _ultiBoostActive = false;
+    private int _ultiMinBarrels = 1;
+    private float _ultiMaxFireRate = 1f;
+    private float _ultiDamageMultiplier = 1f;
 
     public void RequestFire() => _fireRequested = true;
     public void FireManual() => TryFire();
+
+    public void SetUltimateBoost(bool active, int minBarrels = 1, float maxFireRate = 1f, float damageMultiplier = 1f)
+    {
+        _ultiBoostActive = active;
+        _ultiMinBarrels = active ? minBarrels : 1;
+        _ultiMaxFireRate = active ? maxFireRate : 1f;
+        _ultiDamageMultiplier = active ? damageMultiplier : 1f;
+    }
+
+    private float GetEffectiveFireRate()
+    {
+        float rate = fireRate;
+        if (isOverdriveActive) rate = Mathf.Min(rate, 0.12f);
+        if (_ultiBoostActive) rate = Mathf.Min(rate, _ultiMaxFireRate);
+        return Mathf.Max(0.03f, rate);
+    }
+
+    private int GetEffectiveBulletsPerShot()
+    {
+        int count = bulletsPerShot;
+        if (isOverdriveActive) count = Mathf.Max(3, count + 1);
+        if (_ultiBoostActive) count = Mathf.Max(count, _ultiMinBarrels);
+        return count;
+    }
+
+    private float GetEffectiveBulletDamage()
+    {
+        return bulletDamage * (_ultiBoostActive ? _ultiDamageMultiplier : 1f);
+    }
+
+    private float GetEffectiveCritChance()
+    {
+        float crit = criticalChance;
+        if (isOverdriveActive) crit = Mathf.Min(0.85f, crit + 0.25f);
+        return crit;
+    }
+
+    private void OnDisable()
+    {
+        isOverdriveActive = false;
+        _overdriveTimer = 0f;
+        _overdriveCoroutine = null;
+        _ultiBoostActive = false;
+        _ultiDamageMultiplier = 1f;
+    }
 
     private void Start()
     {
@@ -48,30 +99,24 @@ public class PlaneShooter : MonoBehaviour
 
     /// <summary>
     /// Ganimet kutusundan alınan aşırı yükleme ile uçağı geçici olarak süper seri 3'lü atış moduna geçirir.
+    /// Üst üste alınsa veya Ulti/Yükseltme ile çakışsa bile kalıcı silah değerlerini bozmaz.
     /// </summary>
     public void ActivateOverdrive(float duration)
     {
-        if (_overdriveCoroutine != null)
-            StopCoroutine(_overdriveCoroutine);
-        _overdriveCoroutine = StartCoroutine(OverdriveRoutine(duration));
+        _overdriveTimer = Mathf.Max(_overdriveTimer, duration);
+        if (_overdriveCoroutine == null)
+            _overdriveCoroutine = StartCoroutine(OverdriveRoutine());
     }
 
-    private System.Collections.IEnumerator OverdriveRoutine(float duration)
+    private System.Collections.IEnumerator OverdriveRoutine()
     {
         isOverdriveActive = true;
-        float originalRate = fireRate;
-        int originalBullets = bulletsPerShot;
-        float originalCrit = criticalChance;
-
-        fireRate = 0.12f; // Çok seri ateş hızı
-        bulletsPerShot = Mathf.Max(3, bulletsPerShot + 1); // En az 3 namlu
-        criticalChance = Mathf.Min(0.85f, criticalChance + 0.25f); // Aşırı yüklemede +%25 kritik şansı!
-
-        yield return new WaitForSeconds(duration);
-
-        fireRate = originalRate;
-        bulletsPerShot = originalBullets;
-        criticalChance = originalCrit;
+        while (_overdriveTimer > 0f)
+        {
+            _overdriveTimer -= Time.deltaTime;
+            yield return null;
+        }
+        _overdriveTimer = 0f;
         isOverdriveActive = false;
         _overdriveCoroutine = null;
     }
@@ -133,17 +178,18 @@ public class PlaneShooter : MonoBehaviour
         if (Time.time < _nextFireTime) return;
         if (bulletPrefab == null) return;
 
-        _nextFireTime = Time.time + fireRate;
+        int effectiveBullets = GetEffectiveBulletsPerShot();
+        _nextFireTime = Time.time + GetEffectiveFireRate();
 
         Vector3 basePos = firePoint != null ? firePoint.position : transform.position + transform.up * 0.65f;
         Quaternion spawnRot = firePoint != null ? firePoint.rotation : transform.rotation;
 
-        if (bulletsPerShot <= 1)
+        if (effectiveBullets <= 1)
         {
             SpawnSingleBullet(basePos, spawnRot);
             TriggerMuzzleFlash(basePos, spawnRot);
         }
-        else if (bulletsPerShot == 2)
+        else if (effectiveBullets == 2)
         {
             // Çift namlulu paralel atış (Boss 1 / Boss 2)
             Vector3 leftPos = basePos - transform.right * (bulletSpread * 0.5f);
@@ -169,11 +215,11 @@ public class PlaneShooter : MonoBehaviour
         // Dinamik Makineli Top Sesi
         if (!isEnemy)
         {
-            AudioManager.Instance?.PlayGunfireForAircraft(aircraftType, bulletsPerShot > 1);
+            AudioManager.Instance?.PlayGunfireForAircraft(aircraftType, effectiveBullets > 1);
         }
         else
         {
-            AudioManager.Instance?.PlayGunfire(bulletsPerShot > 1);
+            AudioManager.Instance?.PlayGunfire(effectiveBullets > 1);
         }
 
         // Namlu ateşleme görsel geri bildirimi (Sprite ölçek tepmesi)
@@ -301,14 +347,14 @@ public class PlaneShooter : MonoBehaviour
         Bullet b = bullet.GetComponent<Bullet>();
         if (b != null)
         {
-            bool isCrit = (Random.value < criticalChance);
+            bool isCrit = (Random.value < GetEffectiveCritChance());
             b.isCritical = isCrit;
-            b.damage = bulletDamage * (isCrit ? 2.0f : 1.0f);
+            b.damage = GetEffectiveBulletDamage() * (isCrit ? 2.0f : 1.0f);
             b.owner = gameObject;
 
             if (isEnemy)
             {
-                b.ApplyEnemyStyle(bulletsPerShot > 2, false, null);
+                b.ApplyEnemyStyle(GetEffectiveBulletsPerShot() > 2, false, null);
             }
             else
             {

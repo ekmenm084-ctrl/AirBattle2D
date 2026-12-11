@@ -199,28 +199,28 @@ public static class ProfileManager
     {
         "AirBattle_Pilot_Level", "AirBattle_Pilot_Exp",
         "AirBattle_Total_Kills", "AirBattle_Total_Bosses", "AirBattle_Total_Waves",
-        "AirBattle_Gold", "AirBattle_ActivePlane", "AirBattle_ActiveAircraft",
+        "AirBattle_Gold", "AirBattle_ActivePlane", "AirBattle_ActiveAircraft", "AirBattle_ActiveCampaign",
         "AirBattle_Unlocked_A10", "AirBattle_Unlocked_F22", "AirBattle_Unlocked_Su57", "AirBattle_Unlocked_F35", "AirBattle_Unlocked_Kaan",
         "AirBattle_Unl_A10", "AirBattle_Unl_F22", "AirBattle_Unl_SU57", "AirBattle_Unl_F35", "AirBattle_Unl_KAAN",
         "AirBattle_Lvl_Armor", "AirBattle_Lvl_Damage", "AirBattle_Lvl_Speed", "AirBattle_Lvl_Crit",
         "AirBattle_Key_Bronze", "AirBattle_Key_Silver", "AirBattle_Key_Gold",
-        "AirBattle_SingleUse_SuperPlanes", "AirBattle_Chip_Bonus_Dmg", "AirBattle_Chip_Bonus_Hp", "AirBattle_Total_Crates",
-        "AirBattle_Drone_Left", "AirBattle_Drone_Right", "AirBattle_Drone_Priority_V3",
-        "AirBattle_EndlessHighScore", "AirBattle_TimeAttackHighScore", "AirBattle_BossRushHighScore", "AirBattle_HardcoreHighScore", "AirBattle_CampaignHighScore",
-        "DailyOps_SlotProg_0", "DailyOps_SlotProg_1", "DailyOps_SlotProg_2",
-        "DailyOps_SlotClaimed_0", "DailyOps_SlotClaimed_1", "DailyOps_SlotClaimed_2",
+        "AirBattle_SingleUse_SuperPlanes", "AirBattle_Total_Crates",
+        "AirBattle_Drone_Left", "AirBattle_Drone_Right", "AirBattle_Drone_Priority_V3", "AirBattle_Drone_HP_Boost50_V1",
+        "AirBattle_EndlessHighScore", "AirBattle_TimeAttackHighScore", "AirBattle_BossRushHighScore", "AirBattle_HardcoreHighScore", "AirBattle_CampaignHighScore", "AirBattle_BestCombatScore",
+        "DailyOps_SlotProg_0", "DailyOps_SlotProg_1", "DailyOps_SlotProg_2", "DailyOps_SlotProg_3",
+        "DailyOps_SlotClaimed_0", "DailyOps_SlotClaimed_1", "DailyOps_SlotClaimed_2", "DailyOps_SlotClaimed_3",
         "DailyOps_Stat_SwarmKills", "DailyOps_Stat_PerfectDodges", "DailyOps_Stat_OverdrivesUsed", "DailyOps_Stat_LootsCollected", "DailyOps_Stat_DailyCompleted",
         "DailyLogin_StreakDay", "DailyLogin_TotalLogins"
     };
 
     private static readonly string[] KNOWN_FLOAT_KEYS = new string[]
     {
-        "AirBattle_BulletHellBestTime"
+        "AirBattle_BulletHellBestTime", "AirBattle_Chip_Bonus_Dmg", "AirBattle_Chip_Bonus_Hp"
     };
 
     private static readonly string[] KNOWN_STR_KEYS = new string[]
     {
-        "DailyOps_ActiveDate", "DailyOps_SlotId_0", "DailyOps_SlotId_1", "DailyOps_SlotId_2",
+        "DailyOps_ActiveDate", "DailyOps_SlotId_0", "DailyOps_SlotId_1", "DailyOps_SlotId_2", "DailyOps_SlotId_3",
         "DailyLogin_LastClaimDate"
     };
 
@@ -535,7 +535,9 @@ public static class ProfileManager
                 CopyIntIfExist("AirBattle_Total_Waves", GetPrefKeyFor(profileName, "AirBattle_Total_Waves"), 0);
 
                 CopyIntIfExist("AirBattle_Gold", GetPrefKeyFor(profileName, "AirBattle_Gold"), 250);
-                CopyIntIfExist("AirBattle_ActiveAircraft", GetPrefKeyFor(profileName, "AirBattle_ActiveAircraft"), 0);
+                int legacyPlane = PlayerPrefs.GetInt("AirBattle_ActivePlane", PlayerPrefs.GetInt("AirBattle_ActiveAircraft", 0));
+                PlayerPrefs.SetInt(GetPrefKeyFor(profileName, "AirBattle_ActivePlane"), legacyPlane);
+                PlayerPrefs.SetInt(GetPrefKeyFor(profileName, "AirBattle_ActiveAircraft"), legacyPlane);
                 CopyIntIfExist("AirBattle_Total_Crates", GetPrefKeyFor(profileName, "AirBattle_Total_Crates"), 0);
                 CopyIntIfExist("AirBattle_Lvl_Armor", GetPrefKeyFor(profileName, "AirBattle_Lvl_Armor"), 0);
                 CopyIntIfExist("AirBattle_Lvl_Damage", GetPrefKeyFor(profileName, "AirBattle_Lvl_Damage"), 0);
@@ -552,11 +554,11 @@ public static class ProfileManager
                 CopyIntIfExist("AirBattle_BossRushHighScore", GetPrefKeyFor(profileName, "AirBattle_BossRushHighScore"), 0);
                 CopyIntIfExist("AirBattle_HardcoreHighScore", GetPrefKeyFor(profileName, "AirBattle_HardcoreHighScore"), 0);
 
-                CopyIntIfExist("AirBattle_Unl_A10", GetPrefKeyFor(profileName, "AirBattle_Unl_A10"), 0);
-                CopyIntIfExist("AirBattle_Unl_F22", GetPrefKeyFor(profileName, "AirBattle_Unl_F22"), 0);
-                CopyIntIfExist("AirBattle_Unl_SU57", GetPrefKeyFor(profileName, "AirBattle_Unl_SU57"), 0);
-                CopyIntIfExist("AirBattle_Unl_F35", GetPrefKeyFor(profileName, "AirBattle_Unl_F35"), 0);
-                CopyIntIfExist("AirBattle_Unl_KAAN", GetPrefKeyFor(profileName, "AirBattle_Unl_KAAN"), 0);
+                PlayerPrefs.SetInt(GetPrefKeyFor(profileName, "AirBattle_Unlocked_A10"), PlayerPrefs.GetInt("AirBattle_Unlocked_A10", PlayerPrefs.GetInt("AirBattle_Unl_A10", 0)));
+                PlayerPrefs.SetInt(GetPrefKeyFor(profileName, "AirBattle_Unlocked_F22"), PlayerPrefs.GetInt("AirBattle_Unlocked_F22", PlayerPrefs.GetInt("AirBattle_Unl_F22", 0)));
+                PlayerPrefs.SetInt(GetPrefKeyFor(profileName, "AirBattle_Unlocked_Su57"), PlayerPrefs.GetInt("AirBattle_Unlocked_Su57", PlayerPrefs.GetInt("AirBattle_Unl_SU57", 0)));
+                PlayerPrefs.SetInt(GetPrefKeyFor(profileName, "AirBattle_Unlocked_F35"), PlayerPrefs.GetInt("AirBattle_Unlocked_F35", PlayerPrefs.GetInt("AirBattle_Unl_F35", 0)));
+                PlayerPrefs.SetInt(GetPrefKeyFor(profileName, "AirBattle_Unlocked_Kaan"), PlayerPrefs.GetInt("AirBattle_Unlocked_Kaan", PlayerPrefs.GetInt("AirBattle_Unl_KAAN", 0)));
 
                 PlayerPrefs.Save();
             }

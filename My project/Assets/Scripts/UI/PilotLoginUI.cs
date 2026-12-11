@@ -454,8 +454,8 @@ public class PilotLoginUI : MonoBehaviour
         bBg.type = Image.Type.Sliced;
         bBg.color = Color.white;
 
-        // Üst Başlık: AIR BATTLE
-        CreateLabel(boxObj.transform, "BrandTitle", "<b>AIR BATTLE</b>", new Vector2(0f, -26f), new Vector2(540f, 44f), 34f, Color.white, TextAlignmentOptions.Center, 3.0f);
+        // Üst Başlık: SKYLINE VANGUARD
+        CreateLabel(boxObj.transform, "BrandTitle", "<b>SKYLINE VANGUARD</b>", new Vector2(0f, -26f), new Vector2(560f, 44f), 31f, Color.white, TextAlignmentOptions.Center, 2.2f);
         _subHeaderTMP = CreateLabel(boxObj.transform, "SubHeader", "PİLOT KİMLİK DOĞRULAMA SİSTEMİ", new Vector2(0f, -72f), new Vector2(560f, 22f), 14f, new Color(0f, 0.85f, 1f), TextAlignmentOptions.Center, 1.6f);
 
         // Cihazda kayıtlı diğer profillere tek tıkla geçiş barı (Yalnızca Profil Değiştir modunda diğer profil varsa açılır)
