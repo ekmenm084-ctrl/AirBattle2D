@@ -111,8 +111,128 @@ public class HangarUI : MonoBehaviour
     }
 
     /// <summary>
-    /// 6 uçağın tamamının 3D açılı gerçek uçak modelini kart görselinden keserek
-    /// Teknik Özellikler penceresinde de birebir aynı 3D modelin gösterilmesini sağlar.
+    /// Kart görselinden kesilen 3D uçak/drone modelinin etrafındaki koyu dikdörtgen arka planı
+    /// kenarlardan BFS (flood-fill) ile %100 şeffaflaştırır; böylece radar dairesinin üstünde
+    /// yalnızca temiz 3D model görünür (uçağın içindeki koyu kokpit/gövde parçalarına dokunmaz).
+    /// </summary>
+    private static Sprite CreateTransparentModelCutout(Texture2D srcTex, int cx, int cy, int cw, int ch)
+    {
+        if (srcTex == null || cw <= 4 || ch <= 4) return null;
+
+        Texture2D readable = srcTex;
+        RenderTexture tempRT = null;
+        Texture2D tempCopy = null;
+
+        if (!srcTex.isReadable)
+        {
+            tempRT = RenderTexture.GetTemporary(srcTex.width, srcTex.height, 0, RenderTextureFormat.ARGB32);
+            Graphics.Blit(srcTex, tempRT);
+            RenderTexture prev = RenderTexture.active;
+            RenderTexture.active = tempRT;
+            tempCopy = new Texture2D(cw, ch, TextureFormat.RGBA32, false);
+            tempCopy.ReadPixels(new Rect(cx, srcTex.height - cy - ch, cw, ch), 0, 0);
+            tempCopy.Apply();
+            RenderTexture.active = prev;
+            RenderTexture.ReleaseTemporary(tempRT);
+            readable = tempCopy;
+            cx = 0;
+            cy = 0;
+        }
+
+        Color[] pixels = readable.GetPixels(cx, cy, cw, ch);
+        if (tempCopy != null) Object.Destroy(tempCopy);
+
+        // 4 köşeden kartın koyu lacivert arka plan rengini referans al
+        Color bgRef = (pixels[0] + pixels[cw - 1] + pixels[(ch - 1) * cw] + pixels[ch * cw - 1]) * 0.25f;
+
+        bool[] isBg = new bool[cw * ch];
+        Queue<int> queue = new Queue<int>(cw * 4);
+
+        System.Action<int, int> tryEnqueue = (px, py) =>
+        {
+            int idx = py * cw + px;
+            if (isBg[idx]) return;
+            Color c = pixels[idx];
+            float dr = c.r - bgRef.r;
+            float dg = c.g - bgRef.g;
+            float db = c.b - bgRef.b;
+            float distSq = dr * dr + dg * dg + db * db;
+            // Kart zemini koyu mavi-lacivert gradyandır; kenarlardan bağlı benzer koyu arka planı temizle
+            if (distSq < 0.0115f && c.r < 0.24f && c.g < 0.30f && c.b < 0.38f)
+            {
+                isBg[idx] = true;
+                queue.Enqueue(idx);
+            }
+        };
+
+        for (int x = 0; x < cw; x++)
+        {
+            tryEnqueue(x, 0);
+            tryEnqueue(x, ch - 1);
+        }
+        for (int y = 0; y < ch; y++)
+        {
+            tryEnqueue(0, y);
+            tryEnqueue(cw - 1, y);
+        }
+
+        while (queue.Count > 0)
+        {
+            int idx = queue.Dequeue();
+            int px = idx % cw;
+            int py = idx / cw;
+            if (px > 0) tryEnqueue(px - 1, py);
+            if (px + 1 < cw) tryEnqueue(px + 1, py);
+            if (py > 0) tryEnqueue(px, py - 1);
+            if (py + 1 < ch) tryEnqueue(px, py + 1);
+        }
+
+        // Arka plan piksellerini şeffaf yap, 1px kenar yumuşatması uygula
+        for (int y = 0; y < ch; y++)
+        {
+            for (int x = 0; x < cw; x++)
+            {
+                int idx = y * cw + x;
+                if (isBg[idx])
+                {
+                    pixels[idx] = Color.clear;
+                }
+                else
+                {
+                    int bgNeighbors = 0;
+                    if (x > 0 && isBg[idx - 1]) bgNeighbors++;
+                    if (x + 1 < cw && isBg[idx + 1]) bgNeighbors++;
+                    if (y > 0 && isBg[idx - cw]) bgNeighbors++;
+                    if (y + 1 < ch && isBg[idx + cw]) bgNeighbors++;
+
+                    if (bgNeighbors > 0)
+                    {
+                        Color c = pixels[idx];
+                        float dr = c.r - bgRef.r;
+                        float dg = c.g - bgRef.g;
+                        float db = c.b - bgRef.b;
+                        float dist = Mathf.Sqrt(dr * dr + dg * dg + db * db);
+                        if (dist < 0.16f)
+                        {
+                            c.a = Mathf.Clamp01((dist - 0.06f) / 0.10f);
+                            pixels[idx] = c;
+                        }
+                    }
+                }
+            }
+        }
+
+        Texture2D outTex = new Texture2D(cw, ch, TextureFormat.RGBA32, false);
+        outTex.filterMode = FilterMode.Bilinear;
+        outTex.wrapMode = TextureWrapMode.Clamp;
+        outTex.SetPixels(pixels);
+        outTex.Apply();
+        return Sprite.Create(outTex, new Rect(0, 0, cw, ch), new Vector2(0.5f, 0.5f), 100f);
+    }
+
+    /// <summary>
+    /// 6 uçağın tamamının 3D açılı gerçek uçak modelini kart görselinden arka plansız (şeffaf) keserek
+    /// Teknik Özellikler penceresinde radar dairesi üzerinde temiz görünmesini sağlar.
     /// </summary>
     public static Sprite GetHangar3DCardSprite(HangarManager.AircraftType type)
     {
@@ -127,9 +247,12 @@ public class HangarUI : MonoBehaviour
             int cy = Mathf.Clamp(56, 0, cTex.height - 10);
             int cw = Mathf.Clamp(290, 10, cTex.width - cx);
             int ch = Mathf.Clamp(98, 10, cTex.height - cy);
-            Sprite modelSpr = Sprite.Create(cTex, new Rect(cx, cy, cw, ch), new Vector2(0.5f, 0.5f), 100f);
-            _hangar3DCardSprites[type] = modelSpr;
-            return modelSpr;
+            Sprite modelSpr = CreateTransparentModelCutout(cTex, cx, cy, cw, ch);
+            if (modelSpr != null)
+            {
+                _hangar3DCardSprites[type] = modelSpr;
+                return modelSpr;
+            }
         }
 
         return HangarManager.GetAircraftSprite(type);
@@ -227,9 +350,12 @@ public class HangarUI : MonoBehaviour
             int cy = Mathf.Clamp(56, 0, cTex.height - 10);
             int cw = Mathf.Clamp(236, 10, cTex.width - cx);
             int ch = Mathf.Clamp(96, 10, cTex.height - cy);
-            Sprite modelSpr = Sprite.Create(cTex, new Rect(cx, cy, cw, ch), new Vector2(0.5f, 0.5f), 100f);
-            _drone3DCardSprites[type] = modelSpr;
-            return modelSpr;
+            Sprite modelSpr = CreateTransparentModelCutout(cTex, cx, cy, cw, ch);
+            if (modelSpr != null)
+            {
+                _drone3DCardSprites[type] = modelSpr;
+                return modelSpr;
+            }
         }
         return null;
     }
