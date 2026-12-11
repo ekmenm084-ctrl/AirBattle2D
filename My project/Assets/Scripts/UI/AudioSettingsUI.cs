@@ -332,28 +332,139 @@ public class AudioSettingsUI : MonoBehaviour
             bg.color = new Color(0.03f, 0.06f, 0.12f, 0.96f);
         }
 
-        // 1. Savaş Müziği Satırı: [-]  Slider  [+]
-        _musicSlider = CreateVolumeRow(_landscapePauseRoot.transform, "SAVAS MUZIGI", 200.5f, 264.0f, isMusic: true, out _musicValTMP);
+        // 0. Üst Başlık: || HAREKÂT DURDURULDU / AVİYONİK & SES KONTROL PANELİ
+        CreatePauseLabel(_landscapePauseRoot.transform, "PauseTitle",
+            "<color=#7DD3FC>||</color>  <b>HAREKÂT DURDURULDU</b>",
+            new Vector2(0f, 448f), new Vector2(1200f, 64f), 48f, Color.white, TextAlignmentOptions.Center, 2.0f);
 
-        // 2. Mermi / Efekt Sesi Satırı: [-]  Slider  [+]
-        _sfxSlider = CreateVolumeRow(_landscapePauseRoot.transform, "MERMI VE PATLAMA", 76.5f, 140.0f, isMusic: false, out _sfxValTMP);
+        TextMeshProUGUI subHdr = CreatePauseLabel(_landscapePauseRoot.transform, "PauseSubtitle",
+            "AVİYONİK & SES KONTROL PANELİ",
+            new Vector2(0f, 394f), new Vector2(960f, 34f), 23f, new Color(0.64f, 0.74f, 0.84f, 0.95f), TextAlignmentOptions.Center, 2.4f);
+        subHdr.fontStyle = FontStyles.Normal;
 
-        // 3. Uçuş Kontrol Tipi Butonu (Tam ortalanmış: centerX = 0f, y = -28.0f)
+        // 0b. Merkez Taktik Cam HUD Çerçevesi (Köşeleri pahlı, içi yarı saydam)
+        GameObject frameObj = new GameObject("PauseGlassFrame", typeof(RectTransform));
+        frameObj.transform.SetParent(_landscapePauseRoot.transform, false);
+        RectTransform frameRt = frameObj.GetComponent<RectTransform>();
+        frameRt.anchorMin = new Vector2(0.5f, 0.5f);
+        frameRt.anchorMax = new Vector2(0.5f, 0.5f);
+        frameRt.pivot = new Vector2(0.5f, 0.5f);
+        frameRt.anchoredPosition = new Vector2(0f, -45f);
+        frameRt.sizeDelta = new Vector2(1320f, 810f);
+
+        Image frameImg = frameObj.AddComponent<Image>();
+        frameImg.sprite = MainMenuManager.GetHudSprite(
+            "pause_glass_frame_v2",
+            new Color(0.52f, 0.70f, 0.84f, 0.78f),
+            new Color(0.05f, 0.10f, 0.16f, 0.68f),
+            hasLeftBar: false);
+        frameImg.type = Image.Type.Sliced;
+        frameImg.color = Color.white;
+        frameImg.raycastTarget = false;
+
+        // Çerçeve içi 4 köşe ince L-braketleri
+        Color innerBracket = new Color(0.68f, 0.82f, 0.94f, 0.52f);
+        float[] sxs = { -1f, 1f };
+        float[] sys = { 1f, -1f };
+        foreach (float sx in sxs)
+        {
+            foreach (float sy in sys)
+            {
+                float cx = sx * 614f;
+                float cy = -45f + sy * 360f;
+                CreatePauseRect(_landscapePauseRoot.transform, $"FrameBrH_{sx}_{sy}", new Vector2(cx - sx * 14f, cy), new Vector2(28f, 2f), innerBracket);
+                CreatePauseRect(_landscapePauseRoot.transform, $"FrameBrV_{sx}_{sy}", new Vector2(cx, cy - sy * 14f), new Vector2(2f, 28f), innerBracket);
+            }
+        }
+
+        // 1. Savaş Müziği Satırı: [-]  Neon Slider  [+]
+        _musicSlider = CreateVolumeRow(_landscapePauseRoot.transform, "SAVAŞ MÜZİĞİ", 178f, 232f, isMusic: true, out _musicValTMP);
+
+        // 2. Mermi ve Patlama Satırı: [-]  Neon Slider  [+]
+        _sfxSlider = CreateVolumeRow(_landscapePauseRoot.transform, "MERMİ VE PATLAMA", 54f, 108f, isMusic: false, out _sfxValTMP);
+
+        // 3. Kompakt Ortalanmış "TÜM SESLERİ KAPAT" Butonu
+        GameObject muteBtnObj = new GameObject("MuteButton", typeof(RectTransform));
+        muteBtnObj.transform.SetParent(_landscapePauseRoot.transform, false);
+        RectTransform muteRt = muteBtnObj.GetComponent<RectTransform>();
+        muteRt.anchorMin = new Vector2(0.5f, 0.5f);
+        muteRt.anchorMax = new Vector2(0.5f, 0.5f);
+        muteRt.pivot = new Vector2(0.5f, 0.5f);
+        muteRt.anchoredPosition = new Vector2(0f, -38f);
+        muteRt.sizeDelta = new Vector2(430f, 56f);
+
+        Image muteBg = muteBtnObj.AddComponent<Image>();
+        muteBg.sprite = MainMenuManager.GetRoundedBoxSprite(
+            "pause_mute_pill_v2",
+            new Color(0.10f, 0.16f, 0.23f, 0.82f),
+            new Color(0.58f, 0.70f, 0.82f, 0.72f), 8, 2);
+        muteBg.type = Image.Type.Sliced;
+        muteBg.color = Color.white;
+
+        Button muteBtn = muteBtnObj.AddComponent<Button>();
+        muteBtn.targetGraphic = muteBg;
+        muteBtn.navigation = new Navigation { mode = Navigation.Mode.None };
+        muteBtn.onClick.AddListener(() =>
+        {
+            AudioManager.Instance?.ToggleMute();
+            UpdateMuteVisuals();
+        });
+
+        GameObject muteIconObj = new GameObject("MuteIcon", typeof(RectTransform));
+        muteIconObj.transform.SetParent(muteBtnObj.transform, false);
+        RectTransform miRt = muteIconObj.GetComponent<RectTransform>();
+        miRt.anchorMin = new Vector2(0f, 0.5f);
+        miRt.anchorMax = new Vector2(0f, 0.5f);
+        miRt.pivot = new Vector2(0.5f, 0.5f);
+        miRt.anchoredPosition = new Vector2(42f, 0f);
+        miRt.sizeDelta = new Vector2(30f, 30f);
+        Image miImg = muteIconObj.AddComponent<Image>();
+        miImg.sprite = GetPauseIconSprite("mute", new Color(0.86f, 0.92f, 0.98f, 1f));
+        miImg.preserveAspect = true;
+        miImg.raycastTarget = false;
+
+        GameObject muteTxtObj = new GameObject("MuteText", typeof(RectTransform));
+        muteTxtObj.transform.SetParent(muteBtnObj.transform, false);
+        RectTransform muteTxtRt = muteTxtObj.GetComponent<RectTransform>();
+        muteTxtRt.anchorMin = Vector2.zero;
+        muteTxtRt.anchorMax = Vector2.one;
+        muteTxtRt.offsetMin = new Vector2(56f, 0f);
+        muteTxtRt.offsetMax = new Vector2(-14f, 0f);
+
+        _muteBtnTMP = muteTxtObj.AddComponent<TextMeshProUGUI>();
+        _muteBtnTMP.font = MainMenuManager.GetTacticalFont();
+        _muteBtnTMP.fontSize = 23f;
+        _muteBtnTMP.fontStyle = FontStyles.Bold;
+        _muteBtnTMP.characterSpacing = 1.2f;
+        _muteBtnTMP.alignment = TextAlignmentOptions.Center;
+        _muteBtnTMP.color = Color.white;
+        _muteBtnTMP.extraPadding = true;
+        _muteBtnTMP.raycastTarget = false;
+
+        // 4. Geniş Yarı Saydam "UÇUŞ KONTROLÜ" Seçici Barı (İki ucunda parlak dikey ayraç)
         GameObject ctrlBtnObj = new GameObject("ControlSchemeButton", typeof(RectTransform));
         ctrlBtnObj.transform.SetParent(_landscapePauseRoot.transform, false);
         RectTransform ctrlRt = ctrlBtnObj.GetComponent<RectTransform>();
         ctrlRt.anchorMin = new Vector2(0.5f, 0.5f);
         ctrlRt.anchorMax = new Vector2(0.5f, 0.5f);
         ctrlRt.pivot = new Vector2(0.5f, 0.5f);
-        ctrlRt.anchoredPosition = new Vector2(0f, -28.0f);
-        ctrlRt.sizeDelta = new Vector2(825f, 70f);
+        ctrlRt.anchoredPosition = new Vector2(0f, -138f);
+        ctrlRt.sizeDelta = new Vector2(1140f, 82f);
 
         _controlBtnBg = ctrlBtnObj.AddComponent<Image>();
-        _controlBtnBg.sprite = null;
-        _controlBtnBg.color = new Color(1f, 1f, 1f, 0.01f);
+        _controlBtnBg.sprite = MainMenuManager.GetRoundedBoxSprite(
+            "pause_ctrl_bar_v2",
+            new Color(0.11f, 0.17f, 0.24f, 0.66f),
+            new Color(0.45f, 0.60f, 0.74f, 0.55f), 4, 1);
+        _controlBtnBg.type = Image.Type.Sliced;
+        _controlBtnBg.color = Color.white;
+
+        CreatePauseRect(ctrlBtnObj.transform, "LeftCap", new Vector2(-568f, 0f), new Vector2(4f, 82f), new Color(0.86f, 0.94f, 1f, 0.92f));
+        CreatePauseRect(ctrlBtnObj.transform, "RightCap", new Vector2(568f, 0f), new Vector2(4f, 82f), new Color(0.86f, 0.94f, 1f, 0.92f));
 
         Button ctrlBtn = ctrlBtnObj.AddComponent<Button>();
         ctrlBtn.targetGraphic = _controlBtnBg;
+        ctrlBtn.navigation = new Navigation { mode = Navigation.Mode.None };
         ctrlBtn.onClick.AddListener(() =>
         {
             GameSettings.ToggleControlType();
@@ -363,89 +474,225 @@ public class AudioSettingsUI : MonoBehaviour
             AudioManager.Instance?.PlayButtonClick();
         });
 
+        GameObject keysIconObj = new GameObject("KeysIcon", typeof(RectTransform));
+        keysIconObj.transform.SetParent(ctrlBtnObj.transform, false);
+        RectTransform kiRt = keysIconObj.GetComponent<RectTransform>();
+        kiRt.anchorMin = new Vector2(0.5f, 0.5f);
+        kiRt.anchorMax = new Vector2(0.5f, 0.5f);
+        kiRt.pivot = new Vector2(0.5f, 0.5f);
+        kiRt.anchoredPosition = new Vector2(-395f, 0f);
+        kiRt.sizeDelta = new Vector2(64f, 44f);
+        Image kiImg = keysIconObj.AddComponent<Image>();
+        kiImg.sprite = GetPauseIconSprite("keys", new Color(0.88f, 0.94f, 1f, 1f));
+        kiImg.preserveAspect = true;
+        kiImg.raycastTarget = false;
+
         GameObject ctrlTxtObj = new GameObject("ControlText", typeof(RectTransform));
         ctrlTxtObj.transform.SetParent(ctrlBtnObj.transform, false);
         RectTransform ctrlTxtRt = ctrlTxtObj.GetComponent<RectTransform>();
         ctrlTxtRt.anchorMin = Vector2.zero;
         ctrlTxtRt.anchorMax = Vector2.one;
-        ctrlTxtRt.offsetMin = Vector2.zero;
-        ctrlTxtRt.offsetMax = Vector2.zero;
+        ctrlTxtRt.offsetMin = new Vector2(60f, 4f);
+        ctrlTxtRt.offsetMax = new Vector2(-20f, -4f);
 
         _controlBtnTMP = ctrlTxtObj.AddComponent<TextMeshProUGUI>();
         _controlBtnTMP.font = MainMenuManager.GetTacticalFont();
-        _controlBtnTMP.fontSize = 27f;
+        _controlBtnTMP.fontSize = 26f;
         _controlBtnTMP.fontStyle = FontStyles.Bold;
-        _controlBtnTMP.characterSpacing = 1.4f;
+        _controlBtnTMP.characterSpacing = 1.0f;
+        _controlBtnTMP.lineSpacing = -4f;
         _controlBtnTMP.alignment = TextAlignmentOptions.Center;
         _controlBtnTMP.color = Color.white;
         _controlBtnTMP.extraPadding = true;
         _controlBtnTMP.raycastTarget = false;
 
-        // 4. Mute Butonu (Tam ortalanmış: centerX = 0f, y = -142.0f)
-        GameObject muteBtnObj = new GameObject("MuteButton", typeof(RectTransform));
-        muteBtnObj.transform.SetParent(_landscapePauseRoot.transform, false);
-        RectTransform muteRt = muteBtnObj.GetComponent<RectTransform>();
-        muteRt.anchorMin = new Vector2(0.5f, 0.5f);
-        muteRt.anchorMax = new Vector2(0.5f, 0.5f);
-        muteRt.pivot = new Vector2(0.5f, 0.5f);
-        muteRt.anchoredPosition = new Vector2(0f, -142.0f);
-        muteRt.sizeDelta = new Vector2(671f, 72f);
+        // 5. HAREKÂTA DEVAM ET (Parlak Zümrüt Yeşili Çerçeveli Ana Buton)
+        CreatePauseActionButton(
+            _landscapePauseRoot.transform,
+            "ResumeButton",
+            "▶  HAREKÂTA DEVAM ET",
+            new Vector2(0f, -252f),
+            new Vector2(920f, 78f),
+            new Color(0.06f, 0.28f, 0.22f, 0.86f),
+            new Color(0.22f, 0.92f, 0.64f, 1.00f),
+            new Color(0.32f, 0.98f, 0.72f, 1.00f),
+            31f,
+            hasSideCaps: true,
+            ResumeGame);
 
-        Image muteBg = muteBtnObj.AddComponent<Image>();
-        muteBg.sprite = null;
-        muteBg.color = new Color(1f, 1f, 1f, 0.01f);
-
-        Button muteBtn = muteBtnObj.AddComponent<Button>();
-        muteBtn.targetGraphic = muteBg;
-        muteBtn.onClick.AddListener(() =>
-        {
-            AudioManager.Instance?.ToggleMute();
-            UpdateMuteVisuals();
-        });
-
-        GameObject muteTxtObj = new GameObject("MuteText", typeof(RectTransform));
-        muteTxtObj.transform.SetParent(muteBtnObj.transform, false);
-        RectTransform muteTxtRt = muteTxtObj.GetComponent<RectTransform>();
-        muteTxtRt.anchorMin = Vector2.zero;
-        muteTxtRt.anchorMax = Vector2.one;
-        muteTxtRt.offsetMin = Vector2.zero;
-        muteTxtRt.offsetMax = Vector2.zero;
-
-        _muteBtnTMP = muteTxtObj.AddComponent<TextMeshProUGUI>();
-        _muteBtnTMP.font = MainMenuManager.GetTacticalFont();
-        _muteBtnTMP.fontSize = 26f;
-        _muteBtnTMP.fontStyle = FontStyles.Bold;
-        _muteBtnTMP.characterSpacing = 1.6f;
-        _muteBtnTMP.alignment = TextAlignmentOptions.Center;
-        _muteBtnTMP.color = new Color(0.56f, 0.65f, 0.74f, 1f);
-        _muteBtnTMP.extraPadding = true;
-        _muteBtnTMP.raycastTarget = false;
-
-        // 5. DEVAM ET BUTONU (Tam ortalanmış: centerX = 0f, y = -252.0f)
-        GameObject resumeBtnObj = new GameObject("ResumeButton", typeof(RectTransform));
-        resumeBtnObj.transform.SetParent(_landscapePauseRoot.transform, false);
-        Image resumeBg = resumeBtnObj.AddComponent<Image>();
-        Button resumeBtn = resumeBtnObj.AddComponent<Button>();
-        resumeBtn.targetGraphic = resumeBg;
-        resumeBtn.onClick.AddListener(ResumeGame);
-        FormatPausePixelExactButton(resumeBtnObj, new Vector2(0f, -252.0f), new Vector2(671f, 72f));
-
-        // 6. ANA SAYFAYA DÖN BUTONU (Tam ortalanmış: centerX = 0f, y = -360.0f)
-        GameObject homeBtnObj = new GameObject("HomeButton", typeof(RectTransform));
-        homeBtnObj.transform.SetParent(_landscapePauseRoot.transform, false);
-        Image homeBg = homeBtnObj.AddComponent<Image>();
-        Button homeBtn = homeBtnObj.AddComponent<Button>();
-        homeBtn.targetGraphic = homeBg;
-        homeBtn.onClick.AddListener(ReturnToHome);
-        FormatPausePixelExactButton(homeBtnObj, new Vector2(0f, -360.0f), new Vector2(671f, 72f));
-
-        // 7. Sol Alt Uçuş Kontrolü Canlı Önizlemesi (Seçilen kontrol şemasıyla birebir senkronize)
-        BuildControlSchemePreview(_landscapePauseRoot.transform);
+        // 6. ANA ÜSSE GERİ DÖN (Koyu Kırmızı Cam İkincil Buton)
+        CreatePauseActionButton(
+            _landscapePauseRoot.transform,
+            "HomeButton",
+            "«  ANA ÜSSE GERİ DÖN",
+            new Vector2(0f, -350f),
+            new Vector2(920f, 68f),
+            new Color(0.27f, 0.09f, 0.12f, 0.84f),
+            new Color(0.70f, 0.28f, 0.32f, 0.90f),
+            new Color(0.85f, 0.35f, 0.40f, 0.95f),
+            29f,
+            hasSideCaps: false,
+            ReturnToHome);
 
         // B) DİKEY 1v1 DÜELLO (PORTRAIT 1080x1920) DURDURMA PANELİ KÖKÜ
         BuildPortraitDuelPausePanel();
 
         settingsPanelObj.SetActive(false);
+    }
+
+    private static Image CreatePauseRect(Transform parent, string name, Vector2 pos, Vector2 size, Color color)
+    {
+        GameObject go = new GameObject(name, typeof(RectTransform));
+        go.transform.SetParent(parent, false);
+        RectTransform rt = go.GetComponent<RectTransform>();
+        rt.anchorMin = new Vector2(0.5f, 0.5f);
+        rt.anchorMax = new Vector2(0.5f, 0.5f);
+        rt.pivot = new Vector2(0.5f, 0.5f);
+        rt.anchoredPosition = pos;
+        rt.sizeDelta = size;
+        Image img = go.AddComponent<Image>();
+        img.color = color;
+        img.raycastTarget = false;
+        return img;
+    }
+
+    private static TextMeshProUGUI CreatePauseLabel(Transform parent, string name, string text, Vector2 pos, Vector2 size, float fontSize, Color color, TextAlignmentOptions align, float spacing)
+    {
+        GameObject go = new GameObject(name, typeof(RectTransform));
+        go.transform.SetParent(parent, false);
+        RectTransform rt = go.GetComponent<RectTransform>();
+        rt.anchorMin = new Vector2(0.5f, 0.5f);
+        rt.anchorMax = new Vector2(0.5f, 0.5f);
+        rt.pivot = new Vector2(0.5f, 0.5f);
+        rt.anchoredPosition = pos;
+        rt.sizeDelta = size;
+        TextMeshProUGUI tmp = go.AddComponent<TextMeshProUGUI>();
+        tmp.font = MainMenuManager.GetTacticalFont();
+        tmp.text = text;
+        tmp.fontSize = fontSize;
+        tmp.fontStyle = FontStyles.Bold;
+        tmp.characterSpacing = spacing;
+        tmp.alignment = align;
+        tmp.color = color;
+        tmp.raycastTarget = false;
+        return tmp;
+    }
+
+    private static Button CreatePauseActionButton(
+        Transform parent,
+        string name,
+        string label,
+        Vector2 pos,
+        Vector2 size,
+        Color fillColor,
+        Color borderColor,
+        Color capColor,
+        float fontSize,
+        bool hasSideCaps,
+        UnityEngine.Events.UnityAction onClick)
+    {
+        GameObject btnObj = new GameObject(name, typeof(RectTransform));
+        btnObj.transform.SetParent(parent, false);
+        RectTransform rt = btnObj.GetComponent<RectTransform>();
+        rt.anchorMin = new Vector2(0.5f, 0.5f);
+        rt.anchorMax = new Vector2(0.5f, 0.5f);
+        rt.pivot = new Vector2(0.5f, 0.5f);
+        rt.anchoredPosition = pos;
+        rt.sizeDelta = size;
+
+        Image img = btnObj.AddComponent<Image>();
+        img.sprite = MainMenuManager.GetRoundedBoxSprite($"pause_act_{name}_v2", fillColor, borderColor, 10, hasSideCaps ? 3 : 2);
+        img.type = Image.Type.Sliced;
+        img.color = Color.white;
+
+        if (hasSideCaps)
+        {
+            CreatePauseRect(btnObj.transform, "CapL", new Vector2(-size.x * 0.5f + 5f, 0f), new Vector2(6f, size.y - 16f), capColor);
+            CreatePauseRect(btnObj.transform, "CapR", new Vector2(size.x * 0.5f - 5f, 0f), new Vector2(6f, size.y - 16f), capColor);
+        }
+
+        Button btn = btnObj.AddComponent<Button>();
+        btn.targetGraphic = img;
+        btn.navigation = new Navigation { mode = Navigation.Mode.None };
+        ColorBlock cb = btn.colors;
+        cb.normalColor = Color.white;
+        cb.highlightedColor = new Color(1.15f, 1.15f, 1.15f, 1f);
+        cb.pressedColor = new Color(0.82f, 0.88f, 0.95f, 1f);
+        cb.selectedColor = Color.white;
+        cb.fadeDuration = 0.08f;
+        btn.colors = cb;
+        if (onClick != null) btn.onClick.AddListener(onClick);
+
+        GameObject txtObj = new GameObject("Text", typeof(RectTransform));
+        txtObj.transform.SetParent(btnObj.transform, false);
+        RectTransform tRt = txtObj.GetComponent<RectTransform>();
+        tRt.anchorMin = Vector2.zero;
+        tRt.anchorMax = Vector2.one;
+        tRt.offsetMin = Vector2.zero;
+        tRt.offsetMax = Vector2.zero;
+
+        TextMeshProUGUI tmp = txtObj.AddComponent<TextMeshProUGUI>();
+        tmp.font = MainMenuManager.GetTacticalFont();
+        tmp.text = $"<b>{label}</b>";
+        tmp.fontSize = fontSize;
+        tmp.fontStyle = FontStyles.Bold;
+        tmp.characterSpacing = 1.6f;
+        tmp.alignment = TextAlignmentOptions.Center;
+        tmp.color = Color.white;
+        tmp.raycastTarget = false;
+        return btn;
+    }
+
+    private static readonly System.Collections.Generic.Dictionary<string, Sprite> _pauseIconCache
+        = new System.Collections.Generic.Dictionary<string, Sprite>();
+
+    private static Sprite GetPauseIconSprite(string iconType, Color color)
+    {
+        string key = $"{iconType}_{color.r:F2}_{color.g:F2}_{color.b:F2}";
+        if (_pauseIconCache.TryGetValue(key, out Sprite cached) && cached != null)
+            return cached;
+
+        int w = 64, h = 64;
+        Texture2D tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
+        tex.filterMode = FilterMode.Bilinear;
+        tex.wrapMode = TextureWrapMode.Clamp;
+        Color clear = new Color(0f, 0f, 0f, 0f);
+
+        for (int y = 0; y < h; y++)
+        {
+            for (int x = 0; x < w; x++)
+            {
+                bool on = false;
+                if (iconType == "mute")
+                {
+                    bool body = (x >= 10 && x <= 20 && y >= 24 && y <= 40);
+                    bool cone = (x > 20 && x <= 34 && Mathf.Abs(y - 32f) <= 8f + (x - 20f) * 0.85f);
+                    int dx = x - 46, dy = y - 32;
+                    bool cross = (Mathf.Abs(dx) <= 9 && Mathf.Abs(dy) <= 9 && (Mathf.Abs(dx - dy) <= 2 || Mathf.Abs(dx + dy) <= 2));
+                    on = body || cone || cross;
+                }
+                else if (iconType == "keys")
+                {
+                    // Ters-T klavye ok tuşları (Üstte ↑, altta ← ↓ →)
+                    bool topKey = (x >= 24 && x <= 40 && y >= 36 && y <= 52);
+                    bool leftKey = (x >= 4 && x <= 20 && y >= 14 && y <= 30);
+                    bool midKey = (x >= 24 && x <= 40 && y >= 14 && y <= 30);
+                    bool rightKey = (x >= 44 && x <= 60 && y >= 14 && y <= 30);
+                    bool topArrow = (x >= 29 && x <= 35 && y >= 41 && y <= 47 && Mathf.Abs(x - 32) <= (47 - y));
+                    bool leftArrow = (x >= 9 && x <= 15 && y >= 19 && y <= 25 && Mathf.Abs(y - 22) <= (x - 9));
+                    bool downArrow = (x >= 29 && x <= 35 && y >= 19 && y <= 25 && Mathf.Abs(x - 32) <= (y - 19));
+                    bool rightArrow = (x >= 49 && x <= 55 && y >= 19 && y <= 25 && Mathf.Abs(y - 22) <= (55 - x));
+                    bool inAnyKey = topKey || leftKey || midKey || rightKey;
+                    bool inAnyArrow = topArrow || leftArrow || downArrow || rightArrow;
+                    on = inAnyKey && !inAnyArrow;
+                }
+                tex.SetPixel(x, y, on ? color : clear);
+            }
+        }
+        tex.Apply();
+        Sprite sp = Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f);
+        _pauseIconCache[key] = sp;
+        return sp;
     }
 
     private void BuildPortraitDuelPausePanel()
@@ -736,41 +983,19 @@ public class AudioSettingsUI : MonoBehaviour
 
     private Slider CreateVolumeRow(Transform parentRoot, string label, float barCenterY1080, float valCenterY1080, bool isMusic, out TextMeshProUGUI valueTMP)
     {
-        // Yüzde Metni (%53 / %51) - Eşit çerçeveye tam hizalı: centerX = 415.0f
-        GameObject valObj = new GameObject(label + "_ValText", typeof(RectTransform));
-        valObj.transform.SetParent(parentRoot, false);
-        RectTransform valRt = valObj.GetComponent<RectTransform>();
-        valRt.anchorMin = new Vector2(0.5f, 0.5f);
-        valRt.anchorMax = new Vector2(0.5f, 0.5f);
-        valRt.pivot = new Vector2(0.5f, 0.5f);
-        valRt.anchoredPosition = new Vector2(415.0f, valCenterY1080);
-        valRt.sizeDelta = new Vector2(100f, 50f);
+        // Sol Başlık (SAVAŞ MÜZİĞİ / MERMİ VE PATLAMA)
+        CreatePauseLabel(parentRoot, label + "_Title", label,
+            new Vector2(-335f, valCenterY1080), new Vector2(500f, 44f), 30f, Color.white, TextAlignmentOptions.MidlineLeft, 1.2f);
 
-        valueTMP = valObj.AddComponent<TextMeshProUGUI>();
-        valueTMP.font = MainMenuManager.GetTacticalFont();
-        valueTMP.fontSize = 30f;
-        valueTMP.fontStyle = FontStyles.Bold;
-        valueTMP.characterSpacing = 1.0f;
-        valueTMP.color = Color.white;
-        valueTMP.alignment = TextAlignmentOptions.Center;
+        // Sağ Yüzde Metni (%69 / %85)
+        valueTMP = CreatePauseLabel(parentRoot, label + "_ValText", "%50",
+            new Vector2(485f, valCenterY1080), new Vector2(200f, 44f), 28f, Color.white, TextAlignmentOptions.MidlineRight, 1.0f);
 
-        // [-] Butonu (Tam ortalanmış simetrik: centerX = -360.0f)
-        GameObject minusBtnObj = new GameObject(label + "_MinusBtn", typeof(RectTransform));
-        minusBtnObj.transform.SetParent(parentRoot, false);
-        Image minusBg = minusBtnObj.AddComponent<Image>();
-        Button minusBtn = minusBtnObj.AddComponent<Button>();
-        minusBtn.targetGraphic = minusBg;
-        FormatPausePixelExactButton(minusBtnObj, new Vector2(-360.0f, barCenterY1080), new Vector2(64f, 60f));
+        // [-] ve [+] Yuvarlatılmış Kare Butonlar
+        Button minusBtn = CreatePauseSquareGlyphButton(parentRoot, label + "_MinusBtn", "−", new Vector2(-558f, barCenterY1080), new Vector2(54f, 50f));
+        Button plusBtn  = CreatePauseSquareGlyphButton(parentRoot, label + "_PlusBtn",  "+", new Vector2(558f,  barCenterY1080), new Vector2(54f, 50f));
 
-        // [+] Butonu (Tam ortalanmış simetrik: centerX = +360.0f)
-        GameObject plusBtnObj = new GameObject(label + "_PlusBtn", typeof(RectTransform));
-        plusBtnObj.transform.SetParent(parentRoot, false);
-        Image plusBg = plusBtnObj.AddComponent<Image>();
-        Button plusBtn = plusBtnObj.AddComponent<Button>();
-        plusBtn.targetGraphic = plusBg;
-        FormatPausePixelExactButton(plusBtnObj, new Vector2(360.0f, barCenterY1080), new Vector2(64f, 60f));
-
-        // Ortadaki Kaydırıcı (Slider: Tam ortalanmış: centerX = 0f)
+        // Ortadaki Neon Kaydırıcı (Slider: ince kanal + parlayan mavi dolgu + yuvarlak tutamak)
         GameObject sliderObj = new GameObject(label + "_Slider", typeof(RectTransform));
         sliderObj.transform.SetParent(parentRoot, false);
         RectTransform sRt = sliderObj.GetComponent<RectTransform>();
@@ -778,31 +1003,38 @@ public class AudioSettingsUI : MonoBehaviour
         sRt.anchorMax = new Vector2(0.5f, 0.5f);
         sRt.pivot = new Vector2(0.5f, 0.5f);
         sRt.anchoredPosition = new Vector2(0f, barCenterY1080);
-        sRt.sizeDelta = new Vector2(498f, 41f);
+        sRt.sizeDelta = new Vector2(1020f, 36f);
 
         Slider slider = sliderObj.AddComponent<Slider>();
         slider.minValue = 0f;
         slider.maxValue = 1f;
+        slider.direction = Slider.Direction.LeftToRight;
+        slider.navigation = new Navigation { mode = Navigation.Mode.None };
 
-        // Slider Background (şeffaf - arka plandaki çizgili koyu kanal görünür)
         GameObject bgObj = new GameObject("Background", typeof(RectTransform));
         bgObj.transform.SetParent(sliderObj.transform, false);
         RectTransform bgRt = bgObj.GetComponent<RectTransform>();
-        bgRt.anchorMin = Vector2.zero;
-        bgRt.anchorMax = Vector2.one;
+        bgRt.anchorMin = new Vector2(0f, 0.5f);
+        bgRt.anchorMax = new Vector2(1f, 0.5f);
+        bgRt.pivot = new Vector2(0.5f, 0.5f);
         bgRt.offsetMin = Vector2.zero;
         bgRt.offsetMax = Vector2.zero;
+        bgRt.sizeDelta = new Vector2(0f, 12f);
         Image bgImg = bgObj.AddComponent<Image>();
-        bgImg.color = new Color(0f, 0f, 0f, 0f);
+        bgImg.sprite = MainMenuManager.GetRoundedBoxSprite("pause_slider_track_v2", new Color(0.03f, 0.06f, 0.10f, 0.92f), new Color(0.36f, 0.48f, 0.60f, 0.85f), 6, 1);
+        bgImg.type = Image.Type.Sliced;
+        bgImg.color = Color.white;
+        bgImg.raycastTarget = true;
 
-        // Fill Area
         GameObject fillArea = new GameObject("Fill Area", typeof(RectTransform));
         fillArea.transform.SetParent(sliderObj.transform, false);
         RectTransform faRt = fillArea.GetComponent<RectTransform>();
-        faRt.anchorMin = Vector2.zero;
-        faRt.anchorMax = Vector2.one;
-        faRt.offsetMin = Vector2.zero;
-        faRt.offsetMax = Vector2.zero;
+        faRt.anchorMin = new Vector2(0f, 0.5f);
+        faRt.anchorMax = new Vector2(1f, 0.5f);
+        faRt.pivot = new Vector2(0.5f, 0.5f);
+        faRt.offsetMin = new Vector2(2f, 0f);
+        faRt.offsetMax = new Vector2(-2f, 0f);
+        faRt.sizeDelta = new Vector2(-4f, 10f);
 
         GameObject fillObj = new GameObject("Fill", typeof(RectTransform));
         fillObj.transform.SetParent(fillArea.transform, false);
@@ -812,61 +1044,107 @@ public class AudioSettingsUI : MonoBehaviour
         fillRt.offsetMin = Vector2.zero;
         fillRt.offsetMax = Vector2.zero;
         Image fillImg = fillObj.AddComponent<Image>();
-        fillImg.color = new Color(0.07f, 0.82f, 0.96f, 0.96f);
+        fillImg.sprite = MainMenuManager.GetRoundedBoxSprite("pause_slider_fill_v2", new Color(0.18f, 0.78f, 0.98f, 1f), new Color(0.55f, 0.94f, 1f, 1f), 6, 1);
+        fillImg.type = Image.Type.Sliced;
+        fillImg.color = Color.white;
+        fillImg.raycastTarget = false;
 
-        // Cyan barın ortasındaki ince yatay çizgi (referans görseldekiyle birebir aynı)
-        GameObject lineObj = new GameObject("CenterLine", typeof(RectTransform));
-        lineObj.transform.SetParent(fillObj.transform, false);
-        RectTransform lineRt = lineObj.GetComponent<RectTransform>();
-        lineRt.anchorMin = new Vector2(0f, 0.5f);
-        lineRt.anchorMax = new Vector2(1f, 0.5f);
-        lineRt.pivot = new Vector2(0.5f, 0.5f);
-        lineRt.anchoredPosition = Vector2.zero;
-        lineRt.sizeDelta = new Vector2(0f, 2f);
-        Image lineImg = lineObj.AddComponent<Image>();
-        lineImg.color = new Color(0.65f, 0.96f, 1f, 0.65f);
-        lineImg.raycastTarget = false;
+        GameObject handleArea = new GameObject("Handle Slide Area", typeof(RectTransform));
+        handleArea.transform.SetParent(sliderObj.transform, false);
+        RectTransform haRt = handleArea.GetComponent<RectTransform>();
+        haRt.anchorMin = Vector2.zero;
+        haRt.anchorMax = Vector2.one;
+        haRt.offsetMin = new Vector2(14f, 0f);
+        haRt.offsetMax = new Vector2(-14f, 0f);
+
+        GameObject handleObj = new GameObject("Handle", typeof(RectTransform));
+        handleObj.transform.SetParent(handleArea.transform, false);
+        RectTransform hRt = handleObj.GetComponent<RectTransform>();
+        hRt.sizeDelta = new Vector2(32f, 0f);
+        Image hImg = handleObj.AddComponent<Image>();
+        hImg.sprite = MainMenuManager.GetRoundedBoxSprite("pause_slider_knob_v2", new Color(0.62f, 0.95f, 1f, 1f), new Color(0.14f, 0.62f, 0.88f, 1f), 31, 6);
+        hImg.type = Image.Type.Simple;
+        hImg.preserveAspect = true;
+        hImg.color = Color.white;
+        hImg.raycastTarget = true;
 
         slider.fillRect = fillRt;
-        slider.targetGraphic = fillImg;
+        slider.handleRect = hRt;
+        slider.targetGraphic = hImg;
 
         TextMeshProUGUI capturedValTMP = valueTMP;
 
-        // Slider Değişimi Dinleyicisi
         slider.onValueChanged.AddListener((val) =>
         {
             if (isMusic)
-            {
                 AudioManager.Instance?.SetMusicVolume(val);
-            }
             else
-            {
                 AudioManager.Instance?.SetSFXVolume(val);
-            }
 
             if (capturedValTMP != null)
-                capturedValTMP.text = $"%{(int)(val * 100)}";
+                capturedValTMP.text = $"%{(int)Mathf.Round(val * 100f)}";
 
             UpdateMuteVisuals();
         });
 
-        // [-] Butonu ile 0.10 Kısma
         minusBtn.onClick.AddListener(() =>
         {
-            float current = slider.value;
-            slider.value = Mathf.Clamp01(current - 0.10f);
+            slider.value = Mathf.Clamp01(slider.value - 0.10f);
             if (!isMusic) AudioManager.Instance?.PlayGunfire(false);
         });
 
-        // [+] Butonu ile 0.10 Yükseltme
         plusBtn.onClick.AddListener(() =>
         {
-            float current = slider.value;
-            slider.value = Mathf.Clamp01(current + 0.10f);
+            slider.value = Mathf.Clamp01(slider.value + 0.10f);
             if (!isMusic) AudioManager.Instance?.PlayGunfire(false);
         });
 
         return slider;
+    }
+
+    private static Button CreatePauseSquareGlyphButton(Transform parent, string name, string glyph, Vector2 pos, Vector2 size)
+    {
+        GameObject go = new GameObject(name, typeof(RectTransform));
+        go.transform.SetParent(parent, false);
+        RectTransform rt = go.GetComponent<RectTransform>();
+        rt.anchorMin = new Vector2(0.5f, 0.5f);
+        rt.anchorMax = new Vector2(0.5f, 0.5f);
+        rt.pivot = new Vector2(0.5f, 0.5f);
+        rt.anchoredPosition = pos;
+        rt.sizeDelta = size;
+
+        Image img = go.AddComponent<Image>();
+        img.sprite = MainMenuManager.GetRoundedBoxSprite("pause_sq_btn_v2", new Color(0.08f, 0.13f, 0.20f, 0.88f), new Color(0.60f, 0.72f, 0.84f, 0.82f), 8, 2);
+        img.type = Image.Type.Sliced;
+        img.color = Color.white;
+
+        Button btn = go.AddComponent<Button>();
+        btn.targetGraphic = img;
+        btn.navigation = new Navigation { mode = Navigation.Mode.None };
+        ColorBlock cb = btn.colors;
+        cb.normalColor = Color.white;
+        cb.highlightedColor = new Color(0.78f, 0.96f, 1f, 1f);
+        cb.pressedColor = new Color(0.45f, 0.82f, 1f, 1f);
+        cb.selectedColor = Color.white;
+        cb.fadeDuration = 0.08f;
+        btn.colors = cb;
+
+        GameObject tObj = new GameObject("Glyph", typeof(RectTransform));
+        tObj.transform.SetParent(go.transform, false);
+        RectTransform tRt = tObj.GetComponent<RectTransform>();
+        tRt.anchorMin = Vector2.zero;
+        tRt.anchorMax = Vector2.one;
+        tRt.offsetMin = Vector2.zero;
+        tRt.offsetMax = new Vector2(0f, 2f);
+        TextMeshProUGUI tmp = tObj.AddComponent<TextMeshProUGUI>();
+        tmp.font = MainMenuManager.GetTacticalFont();
+        tmp.text = glyph;
+        tmp.fontSize = 34f;
+        tmp.fontStyle = FontStyles.Bold;
+        tmp.alignment = TextAlignmentOptions.Center;
+        tmp.color = Color.white;
+        tmp.raycastTarget = false;
+        return btn;
     }
 
     public void TogglePauseMenu()
@@ -971,23 +1249,20 @@ public class AudioSettingsUI : MonoBehaviour
     private void UpdateControlVisuals()
     {
         bool isArrows = (GameSettings.SelectedControl == GameSettings.ControlType.Arrows);
-        string labelText = isArrows
-            ? "UÇUŞ KONTROLÜ: <color=#00E5FF>SOL / SAĞ OK TUŞLARI</color>"
-            : "UÇUŞ KONTROLÜ: <color=#D99B38>SANAL JOYSTICK</color>";
+        string landscapeText = isArrows
+            ? "<b>UÇUŞ KONTROLÜ: <color=#38BDF8>[ SOL / SAĞ OK TUŞLARI ]</color></b>\n<size=68%><color=#94A3B8>(Değiştirmek için Dokun)</color></size>"
+            : "<b>UÇUŞ KONTROLÜ: <color=#FDE047>[ SANAL JOYSTICK ]</color></b>\n<size=68%><color=#94A3B8>(Değiştirmek için Dokun)</color></size>";
+        string portraitText = isArrows
+            ? "UÇUŞ KONTROLÜ: <color=#38BDF8>[ SOL / SAĞ OK TUŞLARI ]</color>"
+            : "UÇUŞ KONTROLÜ: <color=#FDE047>[ SANAL JOYSTICK ]</color>";
 
-        if (_controlBtnTMP != null) _controlBtnTMP.text = labelText;
-        if (_pControlBtnTMP != null) _pControlBtnTMP.text = labelText;
-
-        if (_controlBtnBg != null)
-        {
-            _controlBtnBg.sprite = null;
-            _controlBtnBg.color = new Color(1f, 1f, 1f, 0.01f);
-        }
+        if (_controlBtnTMP != null) _controlBtnTMP.text = landscapeText;
+        if (_pControlBtnTMP != null) _pControlBtnTMP.text = portraitText;
 
         if (_pauseArrowsPreviewObj != null)
-            _pauseArrowsPreviewObj.SetActive(isArrows);
+            _pauseArrowsPreviewObj.SetActive(false);
         if (_pauseJoystickPreviewObj != null)
-            _pauseJoystickPreviewObj.SetActive(!isArrows);
+            _pauseJoystickPreviewObj.SetActive(false);
     }
 
     private void BuildControlSchemePreview(Transform parentRoot)
@@ -1100,7 +1375,7 @@ public class AudioSettingsUI : MonoBehaviour
     {
         bool muted = AudioManager.Instance != null && AudioManager.Instance.isMuted;
         string txt = muted ? "TÜM SESLERİ AÇ" : "TÜM SESLERİ KAPAT";
-        Color col = muted ? new Color(0.20f, 0.90f, 1.00f, 1f) : new Color(0.56f, 0.65f, 0.74f, 1f);
+        Color col = muted ? new Color(0.28f, 0.92f, 1.00f, 1f) : Color.white;
 
         if (_muteBtnTMP != null)
         {
@@ -1110,7 +1385,7 @@ public class AudioSettingsUI : MonoBehaviour
         if (_pMuteBtnTMP != null)
         {
             _pMuteBtnTMP.text = txt;
-            _pMuteBtnTMP.color = muted ? new Color(0.20f, 0.90f, 1.00f, 1f) : new Color(0.75f, 0.84f, 0.92f, 1f);
+            _pMuteBtnTMP.color = muted ? new Color(0.28f, 0.92f, 1.00f, 1f) : new Color(0.82f, 0.90f, 0.96f, 1f);
         }
     }
 }
