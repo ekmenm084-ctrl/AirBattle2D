@@ -114,9 +114,13 @@ public class CockpitThemeDirector : MonoBehaviour
 
     private void LateUpdate()
     {
+        // Varsayılan Siber Mavi temada her kare/timer sahne taraması gerekmez (ApplyThemeNow zaten geri yükler)
+        if (GameSettings.SelectedCockpitTheme == GameSettings.CockpitTheme.CyberBlue)
+            return;
+
         if (Time.unscaledTime >= _nextScanTime)
         {
-            _nextScanTime = Time.unscaledTime + 0.10f;
+            _nextScanTime = Time.unscaledTime + 0.40f;
             SyncActiveSceneVisuals(includeInactive: false);
         }
     }

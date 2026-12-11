@@ -254,22 +254,32 @@ public class HomingMissile : MonoBehaviour
         Destroy(gameObject);
     }
 
+    private static Sprite _cachedTacticalMissileSprite;
+    private static bool _tacticalMissileLookupDone;
+    private static Sprite _cachedProceduralMissileSprite;
+    private static Material _cachedFlameMat;
+    private static Material _cachedSmokeMat;
+
     private void SetupMissileVisuals()
     {
         SpriteRenderer sr = GetComponent<SpriteRenderer>();
         if (sr == null) sr = gameObject.AddComponent<SpriteRenderer>();
 
-        // 1. Taktik Yüksek Kaliteli Füze Sprite'ını Yükle
-        Sprite loadedSpr = Resources.Load<Sprite>("missile_tactical");
-        if (loadedSpr != null)
+        // 1. Taktik Yüksek Kaliteli Füze Sprite'ını Önbellekli Yükle
+        if (!_tacticalMissileLookupDone)
         {
-            sr.sprite = loadedSpr;
+            _cachedTacticalMissileSprite = Resources.Load<Sprite>("missile_tactical");
+            _tacticalMissileLookupDone = true;
+        }
+        if (_cachedTacticalMissileSprite != null)
+        {
+            sr.sprite = _cachedTacticalMissileSprite;
             // 64x192 px askeri füze için mükemmel sahne ölçeği
             transform.localScale = new Vector3(0.36f, 0.36f, 1f);
         }
         else
         {
-            // Yedek: Yüksek çözünürlüklü prosedürel askeri AMRAAM füzesi
+            // Yedek: Yüksek çözünürlüklü prosedürel askeri AMRAAM füzesi (tek seferlik önbellekli)
             GenerateProceduralMilitaryMissile(sr);
         }
 
@@ -278,6 +288,12 @@ public class HomingMissile : MonoBehaviour
 
     private void GenerateProceduralMilitaryMissile(SpriteRenderer sr)
     {
+        if (_cachedProceduralMissileSprite != null)
+        {
+            sr.sprite = _cachedProceduralMissileSprite;
+            transform.localScale = Vector3.one;
+            return;
+        }
         int w = 24;
         int h = 72;
         Texture2D tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
@@ -336,7 +352,8 @@ public class HomingMissile : MonoBehaviour
             }
         }
         tex.Apply();
-        sr.sprite = Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 56f);
+        _cachedProceduralMissileSprite = Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 56f);
+        sr.sprite = _cachedProceduralMissileSprite;
         transform.localScale = Vector3.one;
     }
 
@@ -349,8 +366,12 @@ public class HomingMissile : MonoBehaviour
 
         _flamePS = flameObj.AddComponent<ParticleSystem>();
         ParticleSystemRenderer flamePsr = flameObj.GetComponent<ParticleSystemRenderer>();
-        Shader addShader = Shader.Find("Mobile/Particles/Additive") ?? Shader.Find("Particles/Standard Unlit") ?? Shader.Find("Sprites/Default");
-        flamePsr.material = new Material(addShader);
+        if (_cachedFlameMat == null)
+        {
+            Shader addShader = Shader.Find("Mobile/Particles/Additive") ?? Shader.Find("Particles/Standard Unlit") ?? Shader.Find("Sprites/Default");
+            if (addShader != null) _cachedFlameMat = new Material(addShader);
+        }
+        if (_cachedFlameMat != null) flamePsr.sharedMaterial = _cachedFlameMat;
         flamePsr.sortingOrder = 17;
 
         var flameMain = _flamePS.main;
@@ -378,8 +399,12 @@ public class HomingMissile : MonoBehaviour
 
         _smokePS = smokeObj.AddComponent<ParticleSystem>();
         ParticleSystemRenderer smokePsr = smokeObj.GetComponent<ParticleSystemRenderer>();
-        Shader alphaShader = Shader.Find("Mobile/Particles/Alpha Blended") ?? Shader.Find("Particles/Standard Unlit") ?? Shader.Find("Sprites/Default");
-        smokePsr.material = new Material(alphaShader);
+        if (_cachedSmokeMat == null)
+        {
+            Shader alphaShader = Shader.Find("Mobile/Particles/Alpha Blended") ?? Shader.Find("Particles/Standard Unlit") ?? Shader.Find("Sprites/Default");
+            if (alphaShader != null) _cachedSmokeMat = new Material(alphaShader);
+        }
+        if (_cachedSmokeMat != null) smokePsr.sharedMaterial = _cachedSmokeMat;
         smokePsr.sortingOrder = 16;
 
         var smokeMain = _smokePS.main;

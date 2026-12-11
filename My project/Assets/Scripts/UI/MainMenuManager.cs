@@ -791,6 +791,16 @@ public class MainMenuManager : MonoBehaviour
                     float outerR = 21f + teeth * 4f;
                     pixelOn = (dist >= 7.5f && dist <= outerR);
                 }
+                else if (iconType == "dpad")
+                {
+                    // 4 yönlü taktik ok simgesi (Referans: UÇUŞ KONTROLÜ ikonu)
+                    bool centerBox = (Mathf.Abs(cx) <= 5f && Mathf.Abs(cy) <= 5f && (Mathf.Abs(cx) >= 3f || Mathf.Abs(cy) >= 3f));
+                    bool upTri = (cy >= 9f && cy <= 23f && Mathf.Abs(cx) <= (23f - cy) * 0.72f);
+                    bool downTri = (cy <= -9f && cy >= -23f && Mathf.Abs(cx) <= (23f + cy) * 0.72f);
+                    bool leftTri = (cx <= -9f && cx >= -23f && Mathf.Abs(cy) <= (23f + cx) * 0.72f);
+                    bool rightTri = (cx >= 9f && cx <= 23f && Mathf.Abs(cy) <= (23f - cx) * 0.72f);
+                    pixelOn = centerBox || upTri || downTri || leftTri || rightTri;
+                }
                 else if (iconType == "power")
                 {
                     float dist = Mathf.Sqrt(cx * cx + cy * cy);
@@ -1242,7 +1252,7 @@ public class MainMenuManager : MonoBehaviour
         if (_titleObject != null) _titleObject.SetActive(false);
         if (backgroundImage != null) backgroundImage.enabled = true;
 
-        PlayerProfileUI.Instance?.ShowMenuStatusBar(showGoldBadge: false);
+        PlayerProfileUI.Instance?.HideMenuStatusBar();
 
         if (MilitaryStoreUI.Instance != null) MilitaryStoreUI.Instance.CloseDirectly();
         if (CratesUI.Instance != null) CratesUI.Instance.CloseDirectly();
@@ -1261,7 +1271,7 @@ public class MainMenuManager : MonoBehaviour
         if (_titleObject != null) _titleObject.SetActive(false);
         if (backgroundImage != null) backgroundImage.enabled = true;
 
-        PlayerProfileUI.Instance?.ShowMenuStatusBar(showGoldBadge: false);
+        PlayerProfileUI.Instance?.HideMenuStatusBar();
 
         if (HangarUI.Instance != null) HangarUI.Instance.CloseDirectly();
         if (CratesUI.Instance != null) CratesUI.Instance.CloseDirectly();
@@ -1280,7 +1290,7 @@ public class MainMenuManager : MonoBehaviour
         if (_titleObject != null) _titleObject.SetActive(false);
         if (backgroundImage != null) backgroundImage.enabled = true;
 
-        PlayerProfileUI.Instance?.ShowMenuStatusBar(showGoldBadge: false);
+        PlayerProfileUI.Instance?.HideMenuStatusBar();
 
         if (MilitaryStoreUI.Instance != null) MilitaryStoreUI.Instance.CloseDirectly();
         if (HangarUI.Instance != null) HangarUI.Instance.CloseDirectly();
@@ -1884,6 +1894,15 @@ public class MainMenuManager : MonoBehaviour
         decor.transform.SetAsFirstSibling();
         Transform d = decor.transform;
 
+        // Üst başlık ve alt başlık (Referans: KOKPİT SİSTEMLERİ VE SES AYARLARI)
+        TextMeshProUGUI mainHdr = CreateSettingsLabel(d, "SettingsMainHeader", new Vector2(0f, 468f), new Vector2(1400f, 62f), "KOKPİT SİSTEMLERİ VE SES AYARLARI", 46f, Color.white, TextAlignmentOptions.Center);
+        mainHdr.characterSpacing = 1.6f;
+        SetOutlineSafe(mainHdr, 0.14f, new Color(0.18f, 0.78f, 0.98f, 0.45f));
+
+        TextMeshProUGUI subHdr = CreateSettingsLabel(d, "SettingsSubHeader", new Vector2(0f, 414f), new Vector2(1100f, 34f), "Zorluk kalibrasyonu ve aviyonik ses seviyeleri", 22f, new Color(0.76f, 0.84f, 0.92f, 0.95f), TextAlignmentOptions.Center);
+        subHdr.fontStyle = FontStyles.Normal;
+        subHdr.characterSpacing = 0.6f;
+
         // Başlık altı yatay ayırıcı çizgi
         CreateSettingsRect(d, "HeaderLine", new Vector2(0f, 373f), new Vector2(1720f, 2f), new Color(0.55f, 0.75f, 0.90f, 0.30f));
 
@@ -1908,10 +1927,10 @@ public class MainMenuManager : MonoBehaviour
         CreateSettingsSectionHeader(d, "SecControls", "UÇUŞ KONTROLLERİ", 128f, 612f);
         CreateSettingsSectionHeader(d, "SecAudio", "SES SEVİYELERİ", -53f, 536f);
 
-        // Uçuş kontrolü satır kartı + ikon + başlık (sağdaki değiştirme butonu MenuControlSchemeButton'dır)
+        // Uçuş kontrolü satır kartı + 4 yönlü D-pad ikonu + başlık (sağdaki değiştirme butonu MenuControlSchemeButton'dır)
         CreateSettingsCard(d, "ControlRowCard", new Vector2(0f, 46f), new Vector2(1462f, 97f));
-        Image icon = CreateSettingsRect(d, "ControlRowIcon", new Vector2(-672f, 46f), new Vector2(46f, 46f), Color.white);
-        icon.sprite = GetTacticalMenuIconSprite("gamepad", new Color(0.88f, 0.94f, 1f, 1f));
+        Image icon = CreateSettingsRect(d, "ControlRowIcon", new Vector2(-672f, 46f), new Vector2(44f, 44f), Color.white);
+        icon.sprite = GetTacticalMenuIconSprite("dpad", new Color(0.88f, 0.94f, 1f, 1f));
         icon.preserveAspect = true;
         CreateSettingsLabel(d, "ControlRowTitle", new Vector2(-385f, 46f), new Vector2(520f, 44f), "UÇUŞ KONTROLÜ", 28f, Color.white, TextAlignmentOptions.MidlineLeft);
     }
@@ -1994,7 +2013,7 @@ public class MainMenuManager : MonoBehaviour
         }
         if (_titleObject != null) _titleObject.SetActive(false);
 
-        PlayerProfileUI.Instance?.ShowMenuStatusBar(showGoldBadge: false);
+        PlayerProfileUI.Instance?.HideMenuStatusBar();
         if (_settingsLiveGoldTMP != null)
         {
             int goldVal = HangarManager.EnsureInstance()?.gold ?? 0;
@@ -2015,28 +2034,12 @@ public class MainMenuManager : MonoBehaviour
     {
         if (settingsPanel == null) return;
 
-        // 1. Üst Sağ Canlı Altın Göstergesi ve Üst Sol Profil Tetikleyicisi
+        // 1. Eski üst altın rozeti ve profil tetikleyicisini yeni temiz Ayarlar tasarımında gizle
         Transform existingGold = settingsPanel.transform.Find("SettingsLiveGoldBadge");
-        GameObject goldObj = existingGold != null ? existingGold.gameObject : new GameObject("SettingsLiveGoldBadge", typeof(RectTransform));
-        goldObj.transform.SetParent(settingsPanel.transform, false);
-        HangarUI.SetNormalizedRect1080p(goldObj.GetComponent<RectTransform>(), new Vector2(685.0f, 526.0f), new Vector2(215.0f, 30.0f));
-        _settingsLiveGoldTMP = goldObj.GetComponent<TextMeshProUGUI>() ?? goldObj.AddComponent<TextMeshProUGUI>();
-        _settingsLiveGoldTMP.font = GetTacticalFont();
-        _settingsLiveGoldTMP.fontSize = 18f;
-        _settingsLiveGoldTMP.characterSpacing = 1.6f;
-        _settingsLiveGoldTMP.fontStyle = FontStyles.Bold;
-        _settingsLiveGoldTMP.alignment = TextAlignmentOptions.Left;
-        _settingsLiveGoldTMP.color = new Color(1f, 0.88f, 0.25f);
-        _settingsLiveGoldTMP.raycastTarget = false;
-
-        HangarUI.FormatPixelExactButton(
-            "SettingsProfileTrigger",
-            settingsPanel.transform,
-            new Vector2(-565.6f, 513.7f),
-            new Vector2(361.0f, 52.6f),
-            new Color(0f, 0.85f, 1f, 0.10f),
-            new Color(0f, 0.7f, 0.95f, 0.18f),
-            () => PlayerProfileUI.EnsureUI()?.OpenDossierModal());
+        if (existingGold != null) existingGold.gameObject.SetActive(false);
+        Transform existingProf = settingsPanel.transform.Find("SettingsProfileTrigger");
+        if (existingProf != null) existingProf.gameObject.SetActive(false);
+        _settingsLiveGoldTMP = null;
 
         // 2. Merkezde Hizalanmış 3 Zorluk Butonu (ACEMİ PİLOT, YÜZBAŞI, AS PİLOT - Yanlardaki OYNA/HANGAR/MAĞAZA kaldırıldı)
         string[] oldSideBtns = { "SettingsNav_Play", "SettingsNav_Hangar", "SettingsNav_Store", "SettingsNav_Settings", "SettingsDailyOpsBtn" };

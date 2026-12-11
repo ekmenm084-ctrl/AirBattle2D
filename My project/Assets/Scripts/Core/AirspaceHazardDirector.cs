@@ -574,6 +574,17 @@ public class AirspaceHazardDirector : MonoBehaviour
         return obj;
     }
 
+    private static Material _cachedSpritesDefaultMat;
+    private static Material GetSharedSpritesDefaultMat()
+    {
+        if (_cachedSpritesDefaultMat == null)
+        {
+            Shader s = Shader.Find("Sprites/Default");
+            if (s != null) _cachedSpritesDefaultMat = new Material(s);
+        }
+        return _cachedSpritesDefaultMat;
+    }
+
     private GameObject SpawnLightningBoltVisual(float xPos)
     {
         GameObject boltObj = new GameObject("LightningBolt");
@@ -582,7 +593,8 @@ public class AirspaceHazardDirector : MonoBehaviour
         lr.sortingOrder = 18;
         lr.startWidth = 0.24f;
         lr.endWidth = 0.14f;
-        lr.material = new Material(Shader.Find("Sprites/Default"));
+        Material sharedMat = GetSharedSpritesDefaultMat();
+        if (sharedMat != null) lr.sharedMaterial = sharedMat;
         lr.startColor = new Color(0.75f, 0.96f, 1f, 1f);
         lr.endColor = new Color(1f, 0.95f, 0.45f, 0.95f);
 
@@ -608,11 +620,10 @@ public class AirspaceHazardDirector : MonoBehaviour
 
         ParticleSystem ps = windObj.AddComponent<ParticleSystem>();
         ParticleSystemRenderer psr = windObj.GetComponent<ParticleSystemRenderer>();
-        Shader shader = Shader.Find("Sprites/Default");
-        if (shader != null)
+        Material windMat = GetSharedSpritesDefaultMat();
+        if (windMat != null)
         {
-            Material m = new Material(shader);
-            psr.material = m;
+            psr.sharedMaterial = windMat;
         }
         psr.sortingOrder = 14;
 
