@@ -311,7 +311,7 @@ public class HangarUI : MonoBehaviour
         return _droneHangarBgSprite != null ? _droneHangarBgSprite : GetHangarBgSprite();
     }
 
-    // Taktik Detay & Özellikler Modalı ("Az ve Öz" Taktik Kart + 4'lü Uçak Yükseltme Barı)
+    // Taktik Detay & Özellikler Modalı (1:1 Yeni Tasarım: Radar Vitrini + 5 İkonlu Özellik Satırı + 4'lü Barlı Yükseltme Kartları)
     private GameObject _specsModalObj;
     private Image _specsModalBoxBg;
     private Image _specsVisorBg;
@@ -322,11 +322,95 @@ public class HangarUI : MonoBehaviour
     private Image _specsShowcaseBg;
     private Image _specsImage;
     private TextMeshProUGUI _specsDetailsTMP;
+    private Image[] _specsStatRowIcons;
+    private TextMeshProUGUI[] _specsStatRowTMPs;
     private GameObject _specsUpgradeBarObj;
     private Button[] _specsUpgradeBtns;
     private Image[] _specsUpgradeBtnImgs;
-    private TextMeshProUGUI[] _specsUpgradeBtnTMPs;
+    private TextMeshProUGUI[] _specsUpgradeTitleTMPs;
+    private TextMeshProUGUI[] _specsUpgradeLevelTMPs;
+    private Image[] _specsUpgradeBarFills;
+    private TextMeshProUGUI[] _specsUpgradeBonusTMPs;
+    private TextMeshProUGUI[] _specsUpgradeCostTMPs;
     private HangarManager.AircraftType _specsModalAircraftType;
+
+    private static readonly System.Collections.Generic.Dictionary<string, Sprite> _specsIconCache
+        = new System.Collections.Generic.Dictionary<string, Sprite>();
+
+    private static Sprite GetSpecsRowIconSprite(string iconName, Color color)
+    {
+        string key = $"{iconName}_{color.r:F2}_{color.g:F2}_{color.b:F2}";
+        if (_specsIconCache.TryGetValue(key, out Sprite cached) && cached != null)
+            return cached;
+
+        int s = 64;
+        Texture2D tex = new Texture2D(s, s, TextureFormat.RGBA32, false);
+        tex.filterMode = FilterMode.Bilinear;
+        tex.wrapMode = TextureWrapMode.Clamp;
+        Color clear = new Color(0f, 0f, 0f, 0f);
+        Color innerCol = new Color(color.r * 0.42f, color.g * 0.42f, color.b * 0.42f, 0.85f);
+
+        for (int y = 0; y < s; y++)
+        {
+            for (int x = 0; x < s; x++)
+            {
+                float cx = x - 31.5f;
+                float cy = y - 31.5f;
+                float r = Mathf.Sqrt(cx * cx + cy * cy);
+                Color px = clear;
+
+                if (iconName == "shield")
+                {
+                    float halfW = (cy >= 0f) ? 20f : Mathf.Max(0f, 20f * (1f - ((-cy) / 24f) * ((-cy) / 24f)));
+                    bool inShield = (cy <= 22f && cy >= -24f && Mathf.Abs(cx) <= halfW);
+                    if (inShield)
+                    {
+                        bool border = (cy >= 18f || Mathf.Abs(cx) >= halfW - 3.5f || cy <= -20f);
+                        px = border ? color : innerCol;
+                    }
+                }
+                else if (iconName == "speed")
+                {
+                    bool arc = (r >= 17.5f && r <= 22f && cy >= -10f);
+                    bool hub = (r <= 4.5f);
+                    // İbre sağ-yukarı 45°
+                    float proj = cx * 0.707f + cy * 0.707f;
+                    float perp = Mathf.Abs(-cx * 0.707f + cy * 0.707f);
+                    bool needle = (proj >= 0f && proj <= 16f && perp <= 2.2f);
+                    if (arc || hub || needle) px = color;
+                }
+                else if (iconName == "swords")
+                {
+                    // Çapraz iki kılıç
+                    bool d1 = (Mathf.Abs(cx - cy) <= 2.6f && Mathf.Abs(cx + cy) <= 38f);
+                    bool d2 = (Mathf.Abs(cx + cy) <= 2.6f && Mathf.Abs(cx - cy) <= 38f);
+                    bool guard1 = (Mathf.Abs(cx + cy + 20f) <= 2.4f && Mathf.Abs(cx - cy) <= 10f);
+                    bool guard2 = (Mathf.Abs(cx - cy - 20f) <= 2.4f && Mathf.Abs(cx + cy) <= 10f);
+                    if (d1 || d2 || guard1 || guard2) px = color;
+                }
+                else if (iconName == "target")
+                {
+                    bool ring = (r >= 14.5f && r <= 18.5f);
+                    bool dot = (r <= 4.5f);
+                    bool tickH = (Mathf.Abs(cy) <= 2f && Mathf.Abs(cx) >= 10f && Mathf.Abs(cx) <= 24f);
+                    bool tickV = (Mathf.Abs(cx) <= 2f && Mathf.Abs(cy) >= 10f && Mathf.Abs(cy) <= 24f);
+                    if (ring || dot || tickH || tickV) px = color;
+                }
+                else if (iconName == "bolt")
+                {
+                    bool upper = (cy >= -2f && cy <= 24f && cx >= -10f + (24f - cy) * 0.42f && cx <= 4f + (24f - cy) * 0.18f);
+                    bool lower = (cy >= -24f && cy <= 2f && cx >= -2f + (cy + 24f) * 0.18f && cx <= 10f - (2f - cy) * 0.42f);
+                    if (upper || lower) px = color;
+                }
+
+                tex.SetPixel(x, y, px);
+            }
+        }
+        tex.Apply();
+        Sprite sp = Sprite.Create(tex, new Rect(0, 0, s, s), new Vector2(0.5f, 0.5f), 100f);
+        _specsIconCache[key] = sp;
+        return sp;
+    }
 
     private static RectTransform GetRect(GameObject go)
     {
@@ -2334,21 +2418,20 @@ public class HangarUI : MonoBehaviour
     {
         if (_specsModalObj != null) return;
 
-        // 1. Tam Ekran Karartma Perdesi (Boşluğa tıklayınca da kapanır)
+        // 1. Tam Ekran Karartma Perdesi (Boşluğa tıklayınca kapanır)
         _specsModalObj = new GameObject("SpecsDetailModal", typeof(RectTransform));
         _specsModalObj.transform.SetParent(_panelRoot.transform, false);
-
-        RectTransform rootRt = GetRect(_specsModalObj);
-        MakeFullScreenRect(rootRt);
+        MakeFullScreenRect(GetRect(_specsModalObj));
 
         Image backdrop = _specsModalObj.AddComponent<Image>();
-        backdrop.color = new Color(0.01f, 0.03f, 0.07f, 0.88f);
+        backdrop.color = new Color(0.01f, 0.03f, 0.06f, 0.84f);
 
         Button backDropBtn = _specsModalObj.AddComponent<Button>();
         backDropBtn.targetGraphic = backdrop;
+        backDropBtn.navigation = new Navigation { mode = Navigation.Mode.None };
         backDropBtn.onClick.AddListener(CloseSpecsModal);
 
-        // 2. Taktik Bilgi Kutusu (Merkezi Panel)
+        // 2. Ana Taktik Pencere Kutusu (1:1 Yuvarlatılmış Koyu Cam Çerçeve)
         GameObject boxObj = new GameObject("DialogBox", typeof(RectTransform));
         boxObj.transform.SetParent(_specsModalObj.transform, false);
 
@@ -2356,188 +2439,299 @@ public class HangarUI : MonoBehaviour
         boxRt.anchorMin = new Vector2(0.5f, 0.5f);
         boxRt.anchorMax = new Vector2(0.5f, 0.5f);
         boxRt.pivot = new Vector2(0.5f, 0.5f);
-        boxRt.anchoredPosition = new Vector2(0f, 6f);
-        boxRt.sizeDelta = new Vector2(1020f, 740f);
+        boxRt.anchoredPosition = new Vector2(0f, -6f);
+        boxRt.sizeDelta = new Vector2(1180f, 820f);
 
         _specsModalBoxBg = boxObj.AddComponent<Image>();
-        _specsModalBoxBg.sprite = MainMenuManager.GetHudSprite("hud_panel_frame", new Color(0f, 0.85f, 1f), new Color(0.03f, 0.06f, 0.12f, 0.98f), false);
+        _specsModalBoxBg.sprite = MainMenuManager.GetRoundedBoxSprite("specs_modal_outer_v2", new Color(0.04f, 0.08f, 0.13f, 0.96f), new Color(0.28f, 0.52f, 0.66f, 0.85f), 16, 2);
         _specsModalBoxBg.type = Image.Type.Sliced;
         _specsModalBoxBg.color = Color.white;
 
-        _specsModalBoxOutline = boxObj.AddComponent<Outline>();
-        _specsModalBoxOutline.effectColor = new Color(0f, 0.85f, 1f, 0.5f);
-        _specsModalBoxOutline.effectDistance = new Vector2(2f, -2f);
+        // Üst merkez ince parlayan cyan vurgu çizgisi
+        GameObject topGlow = new GameObject("TopAccentGlow", typeof(RectTransform));
+        topGlow.transform.SetParent(boxObj.transform, false);
+        RectTransform tgRt = GetRect(topGlow);
+        tgRt.anchorMin = new Vector2(0.5f, 1f);
+        tgRt.anchorMax = new Vector2(0.5f, 1f);
+        tgRt.pivot = new Vector2(0.5f, 1f);
+        tgRt.anchoredPosition = Vector2.zero;
+        tgRt.sizeDelta = new Vector2(560f, 3f);
+        Image tgImg = topGlow.AddComponent<Image>();
+        tgImg.color = new Color(0.32f, 0.86f, 1f, 0.90f);
+        tgImg.raycastTarget = false;
 
-        // 3. Üst Başlık Vizör Plakası
+        // 3. Üst Başlık Bandı
         GameObject visorObj = new GameObject("HeaderVisor", typeof(RectTransform));
         visorObj.transform.SetParent(boxObj.transform, false);
         RectTransform vRt = GetRect(visorObj);
         vRt.anchorMin = new Vector2(0f, 1f);
         vRt.anchorMax = new Vector2(1f, 1f);
         vRt.pivot = new Vector2(0.5f, 1f);
-        vRt.anchoredPosition = new Vector2(0f, -14f);
-        vRt.sizeDelta = new Vector2(980f, 58f);
+        vRt.anchoredPosition = new Vector2(0f, -8f);
+        vRt.sizeDelta = new Vector2(-24f, 64f);
 
         _specsVisorBg = visorObj.AddComponent<Image>();
-        _specsVisorBg.sprite = MainMenuManager.GetHudSprite("hud_header_visor", new Color(0f, 0.85f, 1f, 0.9f), new Color(0.04f, 0.10f, 0.18f, 1f), true);
-        _specsVisorBg.type = Image.Type.Sliced;
-        _specsVisorBg.color = Color.white;
+        _specsVisorBg.color = new Color(0f, 0f, 0f, 0f);
+        _specsVisorBg.raycastTarget = false;
+
+        // Başlık altı yatay ayırıcı çizgi
+        GameObject hdrDiv = new GameObject("HeaderDivider", typeof(RectTransform));
+        hdrDiv.transform.SetParent(visorObj.transform, false);
+        RectTransform hdRt = GetRect(hdrDiv);
+        hdRt.anchorMin = new Vector2(0.02f, 0f);
+        hdRt.anchorMax = new Vector2(0.98f, 0f);
+        hdRt.pivot = new Vector2(0.5f, 0f);
+        hdRt.sizeDelta = new Vector2(0f, 2f);
+        Image hdImg = hdrDiv.AddComponent<Image>();
+        hdImg.color = new Color(0.24f, 0.56f, 0.72f, 0.55f);
+        hdImg.raycastTarget = false;
 
         GameObject titleObj = new GameObject("Title", typeof(RectTransform));
         titleObj.transform.SetParent(visorObj.transform, false);
         RectTransform tRt = GetRect(titleObj);
         tRt.anchorMin = Vector2.zero;
         tRt.anchorMax = Vector2.one;
-        tRt.offsetMin = new Vector2(20f, 0f);
-        tRt.offsetMax = new Vector2(-60f, 0f);
+        tRt.offsetMin = new Vector2(180f, 2f);
+        tRt.offsetMax = new Vector2(-120f, 0f);
 
         _specsTitleTMP = titleObj.AddComponent<TextMeshProUGUI>();
         _specsTitleTMP.font = MainMenuManager.GetTacticalFont();
-        _specsTitleTMP.fontSize = 22f;
+        _specsTitleTMP.fontSize = 27f;
         _specsTitleTMP.fontStyle = FontStyles.Bold;
-        _specsTitleTMP.characterSpacing = 2.0f;
+        _specsTitleTMP.characterSpacing = 1.6f;
         _specsTitleTMP.alignment = TextAlignmentOptions.Center;
         _specsTitleTMP.color = Color.white;
+        _specsTitleTMP.raycastTarget = false;
 
-        // Üst Sol Canlı Altın Göstergesi (Yükseltme yaparken bakiye anlık görünür)
+        // Üst Sol Canlı Altın Göstergesi
         GameObject goldHdrObj = new GameObject("ModalGoldText", typeof(RectTransform));
         goldHdrObj.transform.SetParent(visorObj.transform, false);
         RectTransform ghRt = GetRect(goldHdrObj);
         ghRt.anchorMin = new Vector2(0f, 0f);
-        ghRt.anchorMax = new Vector2(0.28f, 1f);
-        ghRt.offsetMin = new Vector2(18f, 0f);
+        ghRt.anchorMax = new Vector2(0.24f, 1f);
+        ghRt.offsetMin = new Vector2(22f, 2f);
         ghRt.offsetMax = Vector2.zero;
         _specsGoldTMP = goldHdrObj.AddComponent<TextMeshProUGUI>();
         _specsGoldTMP.font = MainMenuManager.GetTacticalFont();
-        _specsGoldTMP.fontSize = 17f;
+        _specsGoldTMP.fontSize = 18f;
         _specsGoldTMP.fontStyle = FontStyles.Bold;
-        _specsGoldTMP.characterSpacing = 1.2f;
+        _specsGoldTMP.characterSpacing = 1.1f;
         _specsGoldTMP.alignment = TextAlignmentOptions.MidlineLeft;
         _specsGoldTMP.color = new Color(1f, 0.86f, 0.25f);
         _specsGoldTMP.raycastTarget = false;
 
-        // Üst Sağ [X] Kapat Butonu
+        // Üst Sağ Sade [X] Kapat Butonu
         GameObject closeObj = new GameObject("CloseBtn", typeof(RectTransform));
         closeObj.transform.SetParent(visorObj.transform, false);
         RectTransform cRt = GetRect(closeObj);
         cRt.anchorMin = new Vector2(1f, 0.5f);
         cRt.anchorMax = new Vector2(1f, 0.5f);
         cRt.pivot = new Vector2(1f, 0.5f);
-        cRt.anchoredPosition = new Vector2(-10f, 0f);
-        cRt.sizeDelta = new Vector2(40f, 40f);
+        cRt.anchoredPosition = new Vector2(-10f, 2f);
+        cRt.sizeDelta = new Vector2(46f, 46f);
 
         Image cImg = closeObj.AddComponent<Image>();
-        cImg.sprite = MainMenuManager.GetHudSprite("hud_btn_slate", new Color(0.85f, 0.25f, 0.25f), new Color(0.18f, 0.05f, 0.07f, 0.95f), true);
-        cImg.type = Image.Type.Sliced;
-        cImg.color = Color.white;
+        cImg.color = new Color(1f, 1f, 1f, 0.01f);
 
         Button closeBtn = closeObj.AddComponent<Button>();
         closeBtn.targetGraphic = cImg;
+        closeBtn.navigation = new Navigation { mode = Navigation.Mode.None };
         closeBtn.onClick.AddListener(CloseSpecsModal);
 
         GameObject cTxtObj = new GameObject("Text", typeof(RectTransform));
         cTxtObj.transform.SetParent(closeObj.transform, false);
-        RectTransform ctRt = GetRect(cTxtObj);
-        ctRt.anchorMin = Vector2.zero;
-        ctRt.anchorMax = Vector2.one;
-        ctRt.offsetMin = Vector2.zero;
-        ctRt.offsetMax = Vector2.zero;
-
+        MakeFullScreenRect(GetRect(cTxtObj));
         TextMeshProUGUI ctTMP = cTxtObj.AddComponent<TextMeshProUGUI>();
         ctTMP.font = MainMenuManager.GetTacticalFont();
-        ctTMP.text = "<b>X</b>";
-        ctTMP.fontSize = 20f;
-        ctTMP.fontStyle = FontStyles.Bold;
+        ctTMP.text = "✕";
+        ctTMP.fontSize = 26f;
         ctTMP.alignment = TextAlignmentOptions.Center;
-        ctTMP.color = new Color(1f, 0.6f, 0.6f);
+        ctTMP.color = new Color(0.75f, 0.84f, 0.92f, 0.92f);
         ctTMP.raycastTarget = false;
 
-        // 4. Sol Panel: Model Görsel Vitrini
+        // 4. Sol Panel: Radar Nişangahlı 3D Model Vitrini
         GameObject scObj = new GameObject("VisualShowcase", typeof(RectTransform));
         scObj.transform.SetParent(boxObj.transform, false);
         RectTransform scRt = GetRect(scObj);
         scRt.anchorMin = new Vector2(0f, 1f);
         scRt.anchorMax = new Vector2(0f, 1f);
         scRt.pivot = new Vector2(0f, 1f);
-        scRt.anchoredPosition = new Vector2(24f, -84f);
-        scRt.sizeDelta = new Vector2(330f, 415f);
+        scRt.anchoredPosition = new Vector2(28f, -92f);
+        scRt.sizeDelta = new Vector2(372f, 456f);
 
         _specsShowcaseBg = scObj.AddComponent<Image>();
-        _specsShowcaseBg.sprite = MainMenuManager.GetHudSprite("hud_panel_frame", new Color(0f, 0.85f, 1f, 0.6f), new Color(0.03f, 0.06f, 0.10f, 0.95f), false);
+        _specsShowcaseBg.sprite = MainMenuManager.GetRoundedBoxSprite("specs_subcard_v2", new Color(0.06f, 0.11f, 0.17f, 0.92f), new Color(0.28f, 0.46f, 0.58f, 0.72f), 12, 2);
         _specsShowcaseBg.type = Image.Type.Sliced;
         _specsShowcaseBg.color = Color.white;
+
+        // Arka planda taktik radar nişangah halkası
+        GameObject reticleObj = new GameObject("RadarReticle", typeof(RectTransform));
+        reticleObj.transform.SetParent(scObj.transform, false);
+        RectTransform retRt = GetRect(reticleObj);
+        retRt.anchorMin = new Vector2(0.5f, 0.62f);
+        retRt.anchorMax = new Vector2(0.5f, 0.62f);
+        retRt.pivot = new Vector2(0.5f, 0.5f);
+        retRt.anchoredPosition = Vector2.zero;
+        retRt.sizeDelta = new Vector2(290f, 290f);
+        Image retImg = reticleObj.AddComponent<Image>();
+        retImg.sprite = MainMenuManager.GetTacticalReticleSprite();
+        retImg.color = new Color(0.32f, 0.78f, 0.96f, 0.45f);
+        retImg.raycastTarget = false;
 
         GameObject imgObj = new GameObject("ModelImage", typeof(RectTransform));
         imgObj.transform.SetParent(scObj.transform, false);
         RectTransform iRt = GetRect(imgObj);
-        iRt.anchorMin = new Vector2(0.5f, 0.58f);
-        iRt.anchorMax = new Vector2(0.5f, 0.58f);
+        iRt.anchorMin = new Vector2(0.5f, 0.62f);
+        iRt.anchorMax = new Vector2(0.5f, 0.62f);
         iRt.pivot = new Vector2(0.5f, 0.5f);
         iRt.anchoredPosition = Vector2.zero;
-        iRt.sizeDelta = new Vector2(220f, 220f);
+        iRt.sizeDelta = new Vector2(288f, 210f);
 
         _specsImage = imgObj.AddComponent<Image>();
         _specsImage.preserveAspect = true;
+        _specsImage.raycastTarget = false;
 
         GameObject roleObj = new GameObject("RoleTag", typeof(RectTransform));
         roleObj.transform.SetParent(scObj.transform, false);
         RectTransform rRt = GetRect(roleObj);
         rRt.anchorMin = new Vector2(0f, 0f);
-        rRt.anchorMax = new Vector2(1f, 0.22f);
-        rRt.offsetMin = new Vector2(10f, 10f);
-        rRt.offsetMax = new Vector2(-10f, -10f);
+        rRt.anchorMax = new Vector2(1f, 0.28f);
+        rRt.offsetMin = new Vector2(14f, 14f);
+        rRt.offsetMax = new Vector2(-14f, -4f);
 
         _specsRoleTMP = roleObj.AddComponent<TextMeshProUGUI>();
         _specsRoleTMP.font = MainMenuManager.GetTacticalFont();
-        _specsRoleTMP.fontSize = 18f;
+        _specsRoleTMP.fontSize = 20f;
+        _specsRoleTMP.lineSpacing = 4f;
         _specsRoleTMP.fontStyle = FontStyles.Bold;
-        _specsRoleTMP.characterSpacing = 1.4f;
+        _specsRoleTMP.characterSpacing = 1.2f;
         _specsRoleTMP.alignment = TextAlignmentOptions.Center;
         _specsRoleTMP.color = Color.white;
+        _specsRoleTMP.raycastTarget = false;
 
-        // 5. Sağ Panel: Taktik Özellikler (Az ve Öz, Net Şartname)
+        // 5. Sağ Panel: ÖZELLİKLER (5 İkonlu Temiz Satır)
         GameObject detailsObj = new GameObject("DetailsPanel", typeof(RectTransform));
         detailsObj.transform.SetParent(boxObj.transform, false);
         RectTransform dRt = GetRect(detailsObj);
         dRt.anchorMin = new Vector2(0f, 1f);
         dRt.anchorMax = new Vector2(0f, 1f);
         dRt.pivot = new Vector2(0f, 1f);
-        dRt.anchoredPosition = new Vector2(372f, -84f);
-        dRt.sizeDelta = new Vector2(624f, 415f);
+        dRt.anchoredPosition = new Vector2(418f, -92f);
+        dRt.sizeDelta = new Vector2(734f, 456f);
 
         Image dBg = detailsObj.AddComponent<Image>();
-        dBg.sprite = MainMenuManager.GetHudSprite("hud_panel_frame", new Color(0.25f, 0.35f, 0.50f, 0.8f), new Color(0.02f, 0.05f, 0.09f, 0.95f), false);
+        dBg.sprite = MainMenuManager.GetRoundedBoxSprite("specs_subcard_v2", new Color(0.06f, 0.11f, 0.17f, 0.92f), new Color(0.28f, 0.46f, 0.58f, 0.72f), 12, 2);
         dBg.type = Image.Type.Sliced;
         dBg.color = Color.white;
 
-        GameObject dTxtObj = new GameObject("DetailsText", typeof(RectTransform));
-        dTxtObj.transform.SetParent(detailsObj.transform, false);
-        RectTransform dtRt = GetRect(dTxtObj);
-        dtRt.anchorMin = Vector2.zero;
-        dtRt.anchorMax = Vector2.one;
-        dtRt.offsetMin = new Vector2(24f, 20f);
-        dtRt.offsetMax = new Vector2(-24f, -20f);
+        // "ÖZELLİKLER" Başlığı
+        GameObject secHdrObj = new GameObject("SpecsSectionHeader", typeof(RectTransform));
+        secHdrObj.transform.SetParent(detailsObj.transform, false);
+        RectTransform shRt = GetRect(secHdrObj);
+        shRt.anchorMin = new Vector2(0f, 1f);
+        shRt.anchorMax = new Vector2(1f, 1f);
+        shRt.pivot = new Vector2(0.5f, 1f);
+        shRt.anchoredPosition = new Vector2(0f, -18f);
+        shRt.sizeDelta = new Vector2(-56f, 40f);
+        TextMeshProUGUI shTMP = secHdrObj.AddComponent<TextMeshProUGUI>();
+        shTMP.font = MainMenuManager.GetTacticalFont();
+        shTMP.text = "ÖZELLİKLER";
+        shTMP.fontSize = 24f;
+        shTMP.fontStyle = FontStyles.Bold;
+        shTMP.characterSpacing = 1.6f;
+        shTMP.alignment = TextAlignmentOptions.MidlineLeft;
+        shTMP.color = new Color(0.36f, 0.82f, 0.98f, 1f);
+        shTMP.raycastTarget = false;
 
-        _specsDetailsTMP = dTxtObj.AddComponent<TextMeshProUGUI>();
-        _specsDetailsTMP.font = MainMenuManager.GetTacticalFont();
-        _specsDetailsTMP.fontSize = 19f;
-        _specsDetailsTMP.lineSpacing = 4f;
-        _specsDetailsTMP.alignment = TextAlignmentOptions.TopLeft;
-        _specsDetailsTMP.color = new Color(0.92f, 0.96f, 1f);
+        _specsStatRowIcons = new Image[5];
+        _specsStatRowTMPs = new TextMeshProUGUI[5];
+        string[] iconNames = { "shield", "speed", "swords", "target", "bolt" };
+        Color[] iconColors =
+        {
+            new Color(0.28f, 0.84f, 1.00f, 1f),
+            new Color(0.36f, 0.84f, 1.00f, 1f),
+            new Color(0.98f, 0.82f, 0.24f, 1f),
+            new Color(0.96f, 0.36f, 0.38f, 1f),
+            new Color(0.98f, 0.82f, 0.24f, 1f)
+        };
 
-        // 5b. Alt Bölüm: 4'lü Uçak Yükseltme Barı (HIZ, MANEVRA, ZIRH, ATEŞ GÜCÜ - 0..10 Seviye)
+        for (int r = 0; r < 5; r++)
+        {
+            float rowTopY = -74f - r * 74f;
+            GameObject rowObj = new GameObject($"SpecRow_{r}", typeof(RectTransform));
+            rowObj.transform.SetParent(detailsObj.transform, false);
+            RectTransform rrRt = GetRect(rowObj);
+            rrRt.anchorMin = new Vector2(0f, 1f);
+            rrRt.anchorMax = new Vector2(1f, 1f);
+            rrRt.pivot = new Vector2(0.5f, 1f);
+            rrRt.anchoredPosition = new Vector2(0f, rowTopY);
+            rrRt.sizeDelta = new Vector2(-56f, 68f);
+
+            GameObject icObj = new GameObject("Icon", typeof(RectTransform));
+            icObj.transform.SetParent(rowObj.transform, false);
+            RectTransform icRt = GetRect(icObj);
+            icRt.anchorMin = new Vector2(0f, 0.5f);
+            icRt.anchorMax = new Vector2(0f, 0.5f);
+            icRt.pivot = new Vector2(0f, 0.5f);
+            icRt.anchoredPosition = new Vector2(0f, 0f);
+            icRt.sizeDelta = new Vector2(38f, 38f);
+            Image icImg = icObj.AddComponent<Image>();
+            icImg.sprite = GetSpecsRowIconSprite(iconNames[r], iconColors[r]);
+            icImg.preserveAspect = true;
+            icImg.raycastTarget = false;
+            _specsStatRowIcons[r] = icImg;
+
+            GameObject rtObj = new GameObject("Text", typeof(RectTransform));
+            rtObj.transform.SetParent(rowObj.transform, false);
+            RectTransform rtTxt = GetRect(rtObj);
+            rtTxt.anchorMin = Vector2.zero;
+            rtTxt.anchorMax = Vector2.one;
+            rtTxt.offsetMin = new Vector2(54f, 0f);
+            rtTxt.offsetMax = new Vector2(0f, 0f);
+            TextMeshProUGUI rowTMP = rtObj.AddComponent<TextMeshProUGUI>();
+            rowTMP.font = MainMenuManager.GetTacticalFont();
+            rowTMP.fontSize = 23f;
+            rowTMP.characterSpacing = 0.8f;
+            rowTMP.alignment = TextAlignmentOptions.MidlineLeft;
+            rowTMP.color = new Color(0.92f, 0.96f, 1f);
+            rowTMP.enableAutoSizing = true;
+            rowTMP.fontSizeMin = 17f;
+            rowTMP.fontSizeMax = 23f;
+            rowTMP.raycastTarget = false;
+            _specsStatRowTMPs[r] = rowTMP;
+
+            if (r < 4)
+            {
+                GameObject div = new GameObject("Divider", typeof(RectTransform));
+                div.transform.SetParent(rowObj.transform, false);
+                RectTransform dvRt = GetRect(div);
+                dvRt.anchorMin = new Vector2(0f, 0f);
+                dvRt.anchorMax = new Vector2(1f, 0f);
+                dvRt.pivot = new Vector2(0.5f, 0f);
+                dvRt.sizeDelta = new Vector2(0f, 1.5f);
+                Image dvImg = div.AddComponent<Image>();
+                dvImg.color = new Color(0.28f, 0.44f, 0.58f, 0.30f);
+                dvImg.raycastTarget = false;
+            }
+        }
+
+        // 5b. Alt Bölüm: 4'lü Uçak Yükseltme Kartları (HIZ, MANEVRA, ZIRH, ATEŞ GÜCÜ - İlerleme Barlı 0..10 Seviye)
         _specsUpgradeBarObj = new GameObject("AircraftUpgradeBar", typeof(RectTransform));
         _specsUpgradeBarObj.transform.SetParent(boxObj.transform, false);
         RectTransform ubRt = GetRect(_specsUpgradeBarObj);
         ubRt.anchorMin = new Vector2(0f, 0f);
         ubRt.anchorMax = new Vector2(1f, 0f);
         ubRt.pivot = new Vector2(0.5f, 0f);
-        ubRt.anchoredPosition = new Vector2(0f, 88f);
-        ubRt.sizeDelta = new Vector2(-48f, 134f);
+        ubRt.anchoredPosition = new Vector2(0f, 96f);
+        ubRt.sizeDelta = new Vector2(-56f, 152f);
 
         _specsUpgradeBtns = new Button[4];
         _specsUpgradeBtnImgs = new Image[4];
-        _specsUpgradeBtnTMPs = new TextMeshProUGUI[4];
+        _specsUpgradeTitleTMPs = new TextMeshProUGUI[4];
+        _specsUpgradeLevelTMPs = new TextMeshProUGUI[4];
+        _specsUpgradeBarFills = new Image[4];
+        _specsUpgradeBonusTMPs = new TextMeshProUGUI[4];
+        _specsUpgradeCostTMPs = new TextMeshProUGUI[4];
 
         for (int i = 0; i < 4; i++)
         {
@@ -2546,14 +2740,14 @@ public class HangarUI : MonoBehaviour
             upgObj.transform.SetParent(_specsUpgradeBarObj.transform, false);
             RectTransform uRt = GetRect(upgObj);
             float step = 0.25f;
-            float gap = 0.008f;
+            float gap = 0.009f;
             uRt.anchorMin = new Vector2(i * step + (i == 0 ? 0f : gap), 0f);
             uRt.anchorMax = new Vector2((i + 1) * step - (i == 3 ? 0f : gap), 1f);
             uRt.offsetMin = Vector2.zero;
             uRt.offsetMax = Vector2.zero;
 
             Image uImg = upgObj.AddComponent<Image>();
-            uImg.sprite = MainMenuManager.GetRoundedBoxSprite("hangar_upg_btn_off", new Color(0.05f, 0.11f, 0.18f, 0.96f), new Color(0.18f, 0.72f, 0.95f, 0.85f), 10, 2);
+            uImg.sprite = MainMenuManager.GetRoundedBoxSprite("hangar_upg_card_can_v2", new Color(0.06f, 0.11f, 0.17f, 0.94f), new Color(0.32f, 0.56f, 0.72f, 0.85f), 10, 2);
             uImg.type = Image.Type.Sliced;
             uImg.color = Color.white;
 
@@ -2562,33 +2756,123 @@ public class HangarUI : MonoBehaviour
             uBtn.navigation = new Navigation { mode = Navigation.Mode.None };
             ColorBlock ucb = uBtn.colors;
             ucb.normalColor = Color.white;
-            ucb.highlightedColor = new Color(1.16f, 1.16f, 1.16f, 1f);
-            ucb.pressedColor = new Color(0.80f, 0.90f, 1f, 1f);
-            ucb.disabledColor = new Color(0.75f, 0.75f, 0.75f, 0.88f);
+            ucb.highlightedColor = new Color(1.16f, 1.18f, 1.22f, 1f);
+            ucb.pressedColor = new Color(0.82f, 0.92f, 1f, 1f);
+            ucb.disabledColor = new Color(0.76f, 0.78f, 0.82f, 0.88f);
             ucb.fadeDuration = 0.02f;
             uBtn.colors = ucb;
             uBtn.onClick.AddListener(() => OnSpecsUpgradeStatClicked((HangarManager.AircraftUpgradeStat)statIndex));
 
-            GameObject uTxtObj = new GameObject("Text", typeof(RectTransform));
-            uTxtObj.transform.SetParent(upgObj.transform, false);
-            RectTransform utRt = GetRect(uTxtObj);
-            utRt.anchorMin = Vector2.zero;
-            utRt.anchorMax = Vector2.one;
-            utRt.offsetMin = new Vector2(8f, 6f);
-            utRt.offsetMax = new Vector2(-8f, -6f);
+            // Üst Sol Başlık (HIZ / MANEVRA / ZIRH / ATEŞ GÜCÜ)
+            GameObject tNameObj = new GameObject("StatName", typeof(RectTransform));
+            tNameObj.transform.SetParent(upgObj.transform, false);
+            RectTransform tnRt = GetRect(tNameObj);
+            tnRt.anchorMin = new Vector2(0f, 0.70f);
+            tnRt.anchorMax = new Vector2(0.64f, 0.94f);
+            tnRt.offsetMin = new Vector2(16f, 0f);
+            tnRt.offsetMax = Vector2.zero;
+            TextMeshProUGUI tnTMP = tNameObj.AddComponent<TextMeshProUGUI>();
+            tnTMP.font = MainMenuManager.GetTacticalFont();
+            tnTMP.fontSize = 21f;
+            tnTMP.fontStyle = FontStyles.Bold;
+            tnTMP.alignment = TextAlignmentOptions.MidlineLeft;
+            tnTMP.color = Color.white;
+            tnTMP.raycastTarget = false;
 
-            TextMeshProUGUI uTMP = uTxtObj.AddComponent<TextMeshProUGUI>();
-            uTMP.font = MainMenuManager.GetTacticalFont();
-            uTMP.fontSize = 15.5f;
-            uTMP.lineSpacing = 4f;
-            uTMP.fontStyle = FontStyles.Bold;
-            uTMP.alignment = TextAlignmentOptions.Center;
-            uTMP.color = Color.white;
-            uTMP.raycastTarget = false;
+            // Üst Sağ Seviye (SV. 0/10)
+            GameObject tLvlObj = new GameObject("StatLevel", typeof(RectTransform));
+            tLvlObj.transform.SetParent(upgObj.transform, false);
+            RectTransform tlRt = GetRect(tLvlObj);
+            tlRt.anchorMin = new Vector2(0.60f, 0.70f);
+            tlRt.anchorMax = new Vector2(1f, 0.94f);
+            tlRt.offsetMin = Vector2.zero;
+            tlRt.offsetMax = new Vector2(-14f, 0f);
+            TextMeshProUGUI tlTMP = tLvlObj.AddComponent<TextMeshProUGUI>();
+            tlTMP.font = MainMenuManager.GetTacticalFont();
+            tlTMP.fontSize = 15.5f;
+            tlTMP.fontStyle = FontStyles.Bold;
+            tlTMP.alignment = TextAlignmentOptions.MidlineRight;
+            tlTMP.color = new Color(0.62f, 0.72f, 0.82f, 1f);
+            tlTMP.raycastTarget = false;
+
+            // Orta Seviye İlerleme Çubuğu (0/10 -> 10/10)
+            GameObject trackObj = new GameObject("LevelTrack", typeof(RectTransform));
+            trackObj.transform.SetParent(upgObj.transform, false);
+            RectTransform trkRt = GetRect(trackObj);
+            trkRt.anchorMin = new Vector2(0f, 0.56f);
+            trkRt.anchorMax = new Vector2(1f, 0.64f);
+            trkRt.offsetMin = new Vector2(16f, 0f);
+            trkRt.offsetMax = new Vector2(-16f, 0f);
+            Image trkImg = trackObj.AddComponent<Image>();
+            trkImg.sprite = MainMenuManager.GetRoundedBoxSprite("hangar_upg_track_v2", new Color(0.03f, 0.06f, 0.10f, 0.95f), new Color(0.28f, 0.44f, 0.58f, 0.70f), 6, 1);
+            trkImg.type = Image.Type.Sliced;
+            trkImg.color = Color.white;
+            trkImg.raycastTarget = false;
+
+            GameObject fillObj = new GameObject("Fill", typeof(RectTransform));
+            fillObj.transform.SetParent(trackObj.transform, false);
+            RectTransform flRt = GetRect(fillObj);
+            flRt.anchorMin = Vector2.zero;
+            flRt.anchorMax = new Vector2(0.10f, 1f);
+            flRt.offsetMin = new Vector2(1f, 1f);
+            flRt.offsetMax = new Vector2(-1f, -1f);
+            Image flImg = fillObj.AddComponent<Image>();
+            flImg.color = new Color(0.32f, 0.88f, 0.96f, 1f);
+            flImg.raycastTarget = false;
+
+            // Kazanç Satırı (+0,32 Mach / +16 HP • +6 Kalkan ...)
+            GameObject bonusObj = new GameObject("BonusText", typeof(RectTransform));
+            bonusObj.transform.SetParent(upgObj.transform, false);
+            RectTransform bnRt = GetRect(bonusObj);
+            bnRt.anchorMin = new Vector2(0f, 0.32f);
+            bnRt.anchorMax = new Vector2(1f, 0.54f);
+            bnRt.offsetMin = new Vector2(10f, 0f);
+            bnRt.offsetMax = new Vector2(-10f, 0f);
+            TextMeshProUGUI bnTMP = bonusObj.AddComponent<TextMeshProUGUI>();
+            bnTMP.font = MainMenuManager.GetTacticalFont();
+            bnTMP.fontSize = 15.5f;
+            bnTMP.alignment = TextAlignmentOptions.Center;
+            bnTMP.color = new Color(0.42f, 0.88f, 0.86f, 1f);
+            bnTMP.enableAutoSizing = true;
+            bnTMP.fontSizeMin = 12f;
+            bnTMP.fontSizeMax = 15.5f;
+            bnTMP.raycastTarget = false;
+
+            // İnce Ayırıcı Çizgi
+            GameObject cDiv = new GameObject("CardDivider", typeof(RectTransform));
+            cDiv.transform.SetParent(upgObj.transform, false);
+            RectTransform cdRt = GetRect(cDiv);
+            cdRt.anchorMin = new Vector2(0.08f, 0.30f);
+            cdRt.anchorMax = new Vector2(0.92f, 0.30f);
+            cdRt.sizeDelta = new Vector2(0f, 1.5f);
+            Image cdImg = cDiv.AddComponent<Image>();
+            cdImg.color = new Color(0.30f, 0.46f, 0.60f, 0.38f);
+            cdImg.raycastTarget = false;
+
+            // Alt Altın Maliyet / Aksiyon Satırı (YÜKSELT • 150 G)
+            GameObject costObj = new GameObject("CostText", typeof(RectTransform));
+            costObj.transform.SetParent(upgObj.transform, false);
+            RectTransform csRt = GetRect(costObj);
+            csRt.anchorMin = new Vector2(0f, 0.04f);
+            csRt.anchorMax = new Vector2(1f, 0.28f);
+            csRt.offsetMin = new Vector2(8f, 0f);
+            csRt.offsetMax = new Vector2(-8f, 0f);
+            TextMeshProUGUI csTMP = costObj.AddComponent<TextMeshProUGUI>();
+            csTMP.font = MainMenuManager.GetTacticalFont();
+            csTMP.fontSize = 18.5f;
+            csTMP.fontStyle = FontStyles.Bold;
+            csTMP.characterSpacing = 0.9f;
+            csTMP.alignment = TextAlignmentOptions.Center;
+            csTMP.color = new Color(0.98f, 0.84f, 0.32f, 1f);
+            csTMP.raycastTarget = false;
 
             _specsUpgradeBtns[i] = uBtn;
             _specsUpgradeBtnImgs[i] = uImg;
-            _specsUpgradeBtnTMPs[i] = uTMP;
+            _specsUpgradeTitleTMPs[i] = tnTMP;
+            _specsUpgradeLevelTMPs[i] = tlTMP;
+            _specsUpgradeBarFills[i] = flImg;
+            _specsUpgradeBonusTMPs[i] = bnTMP;
+            _specsUpgradeCostTMPs[i] = csTMP;
         }
 
         // 6. Alt Bölüm: Geri Dönüş Butonu (« GERİ DÖN)
@@ -2598,32 +2882,32 @@ public class HangarUI : MonoBehaviour
         bRt.anchorMin = new Vector2(0.5f, 0f);
         bRt.anchorMax = new Vector2(0.5f, 0f);
         bRt.pivot = new Vector2(0.5f, 0f);
-        bRt.anchoredPosition = new Vector2(0f, 20f);
-        bRt.sizeDelta = new Vector2(320f, 54f);
+        bRt.anchoredPosition = new Vector2(0f, 22f);
+        bRt.sizeDelta = new Vector2(360f, 56f);
 
         Image bImg = backBtnObj.AddComponent<Image>();
-        bImg.sprite = MainMenuManager.GetHudSprite("hud_btn_cyan", new Color(0f, 0.85f, 1f), new Color(0.04f, 0.12f, 0.22f, 0.95f), true);
+        bImg.sprite = MainMenuManager.GetRoundedBoxSprite("specs_back_btn_v2", new Color(0.08f, 0.13f, 0.20f, 0.94f), new Color(0.36f, 0.56f, 0.72f, 0.85f), 10, 2);
         bImg.type = Image.Type.Sliced;
         bImg.color = Color.white;
 
         Button backBtn = backBtnObj.AddComponent<Button>();
         backBtn.targetGraphic = bImg;
+        backBtn.navigation = new Navigation { mode = Navigation.Mode.None };
+        ColorBlock bcb = backBtn.colors;
+        bcb.fadeDuration = 0.02f;
+        backBtn.colors = bcb;
         backBtn.onClick.AddListener(CloseSpecsModal);
 
         GameObject bTxt = new GameObject("Text", typeof(RectTransform));
         bTxt.transform.SetParent(backBtnObj.transform, false);
-        RectTransform btRt = GetRect(bTxt);
-        btRt.anchorMin = Vector2.zero;
-        btRt.anchorMax = Vector2.one;
-        btRt.offsetMin = Vector2.zero;
-        btRt.offsetMax = Vector2.zero;
+        MakeFullScreenRect(GetRect(bTxt));
 
         TextMeshProUGUI bTMP = bTxt.AddComponent<TextMeshProUGUI>();
         bTMP.font = MainMenuManager.GetTacticalFont();
         bTMP.text = "<b>« GERİ DÖN</b>";
-        bTMP.fontSize = 20f;
+        bTMP.fontSize = 22f;
         bTMP.fontStyle = FontStyles.Bold;
-        bTMP.characterSpacing = 2.0f;
+        bTMP.characterSpacing = 1.6f;
         bTMP.alignment = TextAlignmentOptions.Center;
         bTMP.color = Color.white;
         bTMP.raycastTarget = false;
@@ -2682,37 +2966,103 @@ public class HangarUI : MonoBehaviour
             {
                 if (isMax)
                 {
-                    _specsUpgradeBtnImgs[i].sprite = MainMenuManager.GetRoundedBoxSprite("hangar_upg_btn_max", new Color(0.05f, 0.22f, 0.14f, 0.96f), new Color(0.22f, 0.90f, 0.52f, 0.95f), 10, 2);
+                    _specsUpgradeBtnImgs[i].sprite = MainMenuManager.GetRoundedBoxSprite("hangar_upg_card_max_v2", new Color(0.05f, 0.20f, 0.14f, 0.95f), new Color(0.24f, 0.90f, 0.56f, 0.95f), 10, 2);
                 }
                 else if (canAfford)
                 {
-                    _specsUpgradeBtnImgs[i].sprite = MainMenuManager.GetRoundedBoxSprite("hangar_upg_btn_can", new Color(0.06f, 0.16f, 0.24f, 0.96f), new Color(0.18f, 0.86f, 1.00f, 0.95f), 10, 2);
+                    _specsUpgradeBtnImgs[i].sprite = MainMenuManager.GetRoundedBoxSprite("hangar_upg_card_can_v2", new Color(0.06f, 0.11f, 0.17f, 0.94f), new Color(0.32f, 0.56f, 0.72f, 0.85f), 10, 2);
                 }
                 else
                 {
-                    _specsUpgradeBtnImgs[i].sprite = MainMenuManager.GetRoundedBoxSprite("hangar_upg_btn_dim", new Color(0.08f, 0.09f, 0.12f, 0.94f), new Color(0.36f, 0.40f, 0.46f, 0.72f), 10, 2);
+                    _specsUpgradeBtnImgs[i].sprite = MainMenuManager.GetRoundedBoxSprite("hangar_upg_card_dim_v2", new Color(0.05f, 0.08f, 0.12f, 0.92f), new Color(0.26f, 0.34f, 0.42f, 0.65f), 10, 2);
                 }
                 _specsUpgradeBtnImgs[i].type = Image.Type.Sliced;
             }
 
-            if (_specsUpgradeBtnTMPs != null && _specsUpgradeBtnTMPs[i] != null)
-            {
-                string actionLine;
-                if (!isUnlocked)
-                    actionLine = "<color=#F87171>UÇAK KİLİTLİ</color>";
-                else if (isMax)
-                    actionLine = "<color=#4ADE80>MAKS SEVİYE</color>";
-                else if (canAfford)
-                    actionLine = $"<color=#FACC15>YÜKSELT • {cost:N0} G</color>";
-                else
-                    actionLine = $"<color=#F87171>{cost:N0} G YETERSİZ</color>";
+            if (_specsUpgradeTitleTMPs != null && _specsUpgradeTitleTMPs[i] != null)
+                _specsUpgradeTitleTMPs[i].text = statTitles[i];
 
-                _specsUpgradeBtnTMPs[i].text =
-                    $"<size=115%><color=#FFFFFF>{statTitles[i]}</color></size>  <color=#38BDF8>SV.{lvl}/{maxLvl}</color>\n" +
-                    $"<size=82%><color=#94A3B8>{statPerStep[i]}</color></size>\n" +
-                    $"<size=95%>{actionLine}</size>";
+            if (_specsUpgradeLevelTMPs != null && _specsUpgradeLevelTMPs[i] != null)
+            {
+                _specsUpgradeLevelTMPs[i].text = $"SV. {lvl}/{maxLvl}";
+                _specsUpgradeLevelTMPs[i].color = isMax ? new Color(0.30f, 0.92f, 0.56f, 1f) : new Color(0.62f, 0.72f, 0.82f, 1f);
+            }
+
+            if (_specsUpgradeBarFills != null && _specsUpgradeBarFills[i] != null)
+            {
+                float ratio = (lvl <= 0) ? 0.08f : Mathf.Clamp01((float)lvl / maxLvl);
+                SetBarFillAmount(_specsUpgradeBarFills[i], ratio);
+                _specsUpgradeBarFills[i].color = isMax
+                    ? new Color(0.28f, 0.95f, 0.58f, 1f)
+                    : new Color(0.32f, 0.88f, 0.96f, 1f);
+            }
+
+            if (_specsUpgradeBonusTMPs != null && _specsUpgradeBonusTMPs[i] != null)
+                _specsUpgradeBonusTMPs[i].text = statPerStep[i];
+
+            if (_specsUpgradeCostTMPs != null && _specsUpgradeCostTMPs[i] != null)
+            {
+                if (!isUnlocked)
+                {
+                    _specsUpgradeCostTMPs[i].text = "UÇAK KİLİTLİ";
+                    _specsUpgradeCostTMPs[i].color = new Color(0.96f, 0.46f, 0.46f, 1f);
+                }
+                else if (isMax)
+                {
+                    _specsUpgradeCostTMPs[i].text = "MAKS SEVİYE";
+                    _specsUpgradeCostTMPs[i].color = new Color(0.30f, 0.92f, 0.56f, 1f);
+                }
+                else if (canAfford)
+                {
+                    _specsUpgradeCostTMPs[i].text = $"YÜKSELT • {cost:N0} G";
+                    _specsUpgradeCostTMPs[i].color = new Color(0.98f, 0.84f, 0.32f, 1f);
+                }
+                else
+                {
+                    _specsUpgradeCostTMPs[i].text = $"{cost:N0} G YETERSİZ";
+                    _specsUpgradeCostTMPs[i].color = new Color(0.96f, 0.46f, 0.46f, 1f);
+                }
             }
         }
+    }
+
+    private static string GetShortAircraftWeaponName(HangarManager.AircraftType type)
+    {
+        return type switch
+        {
+            HangarManager.AircraftType.A10TankBuster => "30mm GAU-8 Avenger",
+            HangarManager.AircraftType.F22Raptor     => "Çift M61A2 Vulcan",
+            HangarManager.AircraftType.Su57Felon     => "Çift 30mm GSh-30-1",
+            HangarManager.AircraftType.F35Lightning  => "Üçlü 25mm GAU-22/A",
+            HangarManager.AircraftType.KaanApex      => "Üçlü Milli Kinetik Top",
+            _                                        => "20mm M61A1"
+        };
+    }
+
+    private static string GetShortAircraftUltiName(HangarManager.AircraftType type)
+    {
+        return type switch
+        {
+            HangarManager.AircraftType.A10TankBuster => "[30MM CEHENNEM YAĞMURU]",
+            HangarManager.AircraftType.F22Raptor     => "[HAYALET PUSU]",
+            HangarManager.AircraftType.Su57Felon     => "[KOBRA PLAZMA FIRTINASI]",
+            HangarManager.AircraftType.F35Lightning  => "[360° DAS YILDIRIM AĞI]",
+            HangarManager.AircraftType.KaanApex      => "[MİLLİ GÖKBORA HÂKİMİYETİ]",
+            _                                        => "[ŞAHİN HÜCUMU]"
+        };
+    }
+
+    private static string GetShortAircraftRoleSubtitle(HangarManager.AircraftType type)
+    {
+        return type switch
+        {
+            HangarManager.AircraftType.A10TankBuster => "AĞIR TAARRUZ JETİ",
+            HangarManager.AircraftType.F22Raptor     => "HAYALET AVCI JETİ",
+            HangarManager.AircraftType.Su57Felon     => "SÜPER-MANEVRA AVCI",
+            HangarManager.AircraftType.F35Lightning  => "ÇOK AMAÇLI SALVO",
+            HangarManager.AircraftType.KaanApex      => "MİLLİ HAVA HÂKİMİ",
+            _                                        => "BAŞLANGIÇ JETİ"
+        };
     }
 
     public void OpenAircraftSpecsModal(HangarManager.AircraftType type)
@@ -2722,12 +3072,16 @@ public class HangarUI : MonoBehaviour
         HangarManager hm = HangarManager.EnsureInstance();
         hm?.LoadHangarData();
         AircraftSpecsData data = GetAircraftSpecsData(type);
+        HangarManager.AircraftCombatStats stats = HangarManager.GetAircraftBaseStats(type);
 
         if (_specsTitleTMP != null)
-            _specsTitleTMP.text = $"<b><color=#{ColorUtility.ToHtmlStringRGB(data.accentColor)}>{data.displayName}</color>  |  ÖZELLİKLER & YÜKSELTME</b>";
+            _specsTitleTMP.text = $"<b><color=#5BC0F8>{data.displayName}</color>  <color=#4A6882>|</color>  <color=#FFFFFF>ÖZELLİKLER & YÜKSELTME</color></b>";
 
         if (_specsRoleTMP != null)
-            _specsRoleTMP.text = $"<b>{data.tierTag}</b>\n<color=#8AB4F8>{data.roleTag}</color>";
+            _specsRoleTMP.text =
+                $"<size=125%><color=#4ADE80><b>KADEME {stats.tier}</b></color></size>\n" +
+                $"<size=95%><color=#FFFFFF><b>[ SEVİYE {stats.requiredLevel}+ ]</b></color></size>\n" +
+                $"<size=92%><color=#38BDF8><b>{GetShortAircraftRoleSubtitle(type)}</b></color></size>";
 
         if (_specsImage != null)
         {
@@ -2735,49 +3089,38 @@ public class HangarUI : MonoBehaviour
             _specsImage.color = Color.white;
         }
 
-        if (_specsDetailsTMP != null)
+        if (_specsStatRowTMPs != null && _specsStatRowTMPs.Length >= 5)
         {
             MilitaryStoreManager.LoadoutStats loadout = default;
             if (MilitaryStoreManager.EnsureInstance() != null)
-            {
                 loadout = MilitaryStoreManager.EnsureInstance().GetLoadoutStats(type);
-            }
             HangarManager.AircraftUpgradeBonuses upg = (hm != null) ? hm.GetAircraftUpgradeBonuses(type) : default;
-            float bSpeed = loadout.bonusSpeed + upg.bonusSpeed;
-            float bHp = loadout.bonusHp + upg.bonusHp;
-            float bDmg = loadout.bonusDamage + upg.bonusDamage;
-            float bCrit = loadout.bonusCrit + upg.bonusCrit;
-            float bShield = loadout.bonusShield + upg.bonusShield;
-            float bDmgRed = loadout.damageReductionPercent + upg.damageReductionPercent;
-            bool hasUpgrades = bSpeed > 0.01f || bHp > 0.1f || bDmg > 0.1f || bCrit > 0.1f || bShield > 0.1f || bDmgRed > 0.001f || upg.dodgeCdReduction > 0.01f;
 
-            string upgradeSection = hasUpgrades
-                ? $"\n\n<color=#4ADE80><b>» HANGAR YÜKSELTME BONUSLARI (H:{upg.speedLevel} • M:{upg.maneuverLevel} • Z:{upg.armorLevel} • A:{upg.firepowerLevel})</b></color>\n" +
-                  $"  • <color=#7DD3FC>+{bSpeed:0.#} Mach</color> | <color=#4ADE80>+{bHp:0} HP</color> | <color=#38BDF8>+{bShield:0} Kalkan</color> | <color=#F87171>+{bDmg:0.#} Namlu Dmg</color> | <color=#FACC15>+%{bCrit:0} Kritik</color> | <color=#A3E635>-%{bDmgRed * 100f:0.#} Zırh Emilimi</color>"
-                : "\n\n<color=#94A3B8><i>Aşağıdaki Hız, Manevra, Zırh ve Ateş Gücü butonlarıyla bu uçağı 10. seviyeye kadar geliştirebilirsin.</i></color>";
+            float bonusHp = loadout.bonusHp + upg.bonusHp;
+            float bonusShield = loadout.bonusShield + upg.bonusShield;
+            float totalHp = stats.baseHp + bonusHp;
+            float bonusSpeed = loadout.bonusSpeed + upg.bonusSpeed;
+            float totalSpeed = stats.baseSpeed + bonusSpeed;
+            float totalSalvoDmg = (stats.bulletDamage + loadout.bonusDamage + upg.bonusDamage) * stats.bulletsPerShot;
+            float bonusSalvoDmg = (loadout.bonusDamage + upg.bonusDamage) * stats.bulletsPerShot;
+            float totalCrit = stats.critChancePercent + loadout.bonusCrit + upg.bonusCrit;
+            float bonusCrit = loadout.bonusCrit + upg.bonusCrit;
 
-            _specsDetailsTMP.text =
-                $"<color=#00E5FF><b>» GÖVDE & ZIRH SİSTEMİ</b></color>\n" +
-                $"  • <b>Gövde Zırhı:</b> <color=#2ECC71>{data.armorText}</color>\n" +
-                $"  • <b>Maksimum İtme Hızı:</b> <color=#00E5FF>{data.speedText}</color>\n\n" +
-                $"<color=#FFE082><b>» SİLAH & MÜHİMMAT KAPASİTESİ</b></color>\n" +
-                $"  • <b>Ana Silah:</b> <color=#FFFFFF>{data.weaponText}</color>\n" +
-                $"  • <b>Mühimmat Salvosu:</b> <color=#E2E8F0>{data.ammoText}</color>\n\n" +
-                $"<color=#{ColorUtility.ToHtmlStringRGB(data.accentColor)}><b>» TAKTİK HARP ÜSTÜNLÜĞÜ</b></color>\n" +
-                $"  • <b>Operasyonel Rol:</b> <color=#FFFFFF>{data.perkText}</color>" +
-                upgradeSection;
+            string hpSuffix = (bonusHp > 0.1f || bonusShield > 0.1f)
+                ? $" <color=#4ADE80>(+{bonusHp:0} HP{(bonusShield > 0.1f ? $" • +{bonusShield:0} Kalkan" : "")})</color>"
+                : "";
+            string spdSuffix = bonusSpeed > 0.01f ? $" <color=#4ADE80>(+{bonusSpeed:0.0})</color>" : "";
+            string dmgSuffix = bonusSalvoDmg > 0.1f ? $" <color=#4ADE80>(+{bonusSalvoDmg:0.#})</color>" : "";
+            string critSuffix = bonusCrit > 0.1f ? $" <color=#4ADE80>(+%{bonusCrit:0})</color>" : "";
+
+            _specsStatRowTMPs[0].text = $"<b>GÖVDE ZIRHI:</b>  <color=#E2E8F0>{totalHp:0} HP</color>{hpSuffix}";
+            _specsStatRowTMPs[1].text = $"<b>MAKS. HIZ:</b>  <color=#E2E8F0>{totalSpeed:0.0} Mach</color>{spdSuffix}";
+            _specsStatRowTMPs[2].text = $"<b>ANA SİLAH:</b>  <color=#E2E8F0>{GetShortAircraftWeaponName(type)} ({totalSalvoDmg:0.#} DMG)</color>{dmgSuffix}";
+            _specsStatRowTMPs[3].text = $"<b>KRİTİK ŞANSI:</b>  <color=#E2E8F0>%{totalCrit:0}</color>{critSuffix}";
+            _specsStatRowTMPs[4].text = $"<b>ÖZEL ULTİ:</b>  <color=#E2E8F0>{GetShortAircraftUltiName(type)}</color>";
         }
 
         RefreshSpecsUpgradeButtons(hm, type);
-
-        if (_specsModalBoxBg != null)
-            _specsModalBoxBg.sprite = MainMenuManager.GetHudSprite("hud_panel_frame", data.accentColor, new Color(0.03f, 0.06f, 0.12f, 0.98f), false);
-
-        if (_specsShowcaseBg != null)
-            _specsShowcaseBg.sprite = MainMenuManager.GetHudSprite("hud_panel_frame", new Color(data.accentColor.r, data.accentColor.g, data.accentColor.b, 0.7f), new Color(0.02f, 0.05f, 0.09f, 0.95f), false);
-
-        if (_specsModalBoxOutline != null)
-            _specsModalBoxOutline.effectColor = new Color(data.accentColor.r, data.accentColor.g, data.accentColor.b, 0.6f);
 
         _specsModalObj.SetActive(true);
         _specsModalObj.transform.SetAsLastSibling();
@@ -2789,12 +3132,17 @@ public class HangarUI : MonoBehaviour
         if (_specsUpgradeBarObj != null) _specsUpgradeBarObj.SetActive(false);
         if (_specsGoldTMP != null) _specsGoldTMP.text = "";
         DroneSpecsData data = GetDroneSpecsData(type);
+        int tier = Mathf.Clamp((int)type, 1, 5);
+        int reqLvl = HangarManager.GetDroneRequiredLevel(type);
 
         if (_specsTitleTMP != null)
-            _specsTitleTMP.text = $"<b><color=#{ColorUtility.ToHtmlStringRGB(data.accentColor)}>{data.displayName}</color>  |  OTONOM İHA VERİLERİ</b>";
+            _specsTitleTMP.text = $"<b><color=#5BC0F8>{data.displayName}</color>  <color=#4A6882>|</color>  <color=#FFFFFF>OTONOM İHA ÖZELLİKLERİ</color></b>";
 
         if (_specsRoleTMP != null)
-            _specsRoleTMP.text = $"<b>{data.tierTag}</b>\n<color=#8AB4F8>{data.roleTag}</color>";
+            _specsRoleTMP.text =
+                $"<size=125%><color=#4ADE80><b>KADEME {tier}</b></color></size>\n" +
+                $"<size=95%><color=#FFFFFF><b>[ SEVİYE {reqLvl}+ ]</b></color></size>\n" +
+                $"<size=88%><color=#38BDF8><b>{data.roleTag}</b></color></size>";
 
         if (_specsImage != null)
         {
@@ -2802,27 +3150,14 @@ public class HangarUI : MonoBehaviour
             _specsImage.color = Color.white;
         }
 
-        if (_specsDetailsTMP != null)
+        if (_specsStatRowTMPs != null && _specsStatRowTMPs.Length >= 5)
         {
-            _specsDetailsTMP.text =
-                $"<color=#00E5FF><b>» DAYANIKLILIK & GÖREV POZİSYONU</b></color>\n" +
-                $"  • <b>Gövde Dayanıklılığı:</b> <color=#2ECC71>{data.hpText}</color>\n" +
-                $"  • <b>Montaj Konumu:</b> <color=#00E5FF>Sol Kanat / Sağ Kanat Destek</color>\n\n" +
-                $"<color=#FFE082><b>» ATEŞ GÜCÜ & SALDIRI HIZI</b></color>\n" +
-                $"  • <b>Atış Hasarı:</b> <color=#FF5252>{data.damageText}</color>\n" +
-                $"  • <b>Ateşleme Aralığı:</b> <color=#FFFFFF>{data.fireRateText}</color>\n\n" +
-                $"<color=#{ColorUtility.ToHtmlStringRGB(data.accentColor)}><b>» ÖZEL OTONOM YETENEK</b></color>\n" +
-                $"  • <b>Taktiksel İşlev:</b> <color=#FFFFFF>{data.perkText}</color>";
+            _specsStatRowTMPs[0].text = $"<b>GÖVDE ZIRHI:</b>  <color=#E2E8F0>{data.hpText}</color>";
+            _specsStatRowTMPs[1].text = $"<b>MONTAJ KONUMU:</b>  <color=#E2E8F0>Sol / Sağ Kanat Destek</color>";
+            _specsStatRowTMPs[2].text = $"<b>ATIŞ HASARI:</b>  <color=#E2E8F0>{data.damageText}</color>";
+            _specsStatRowTMPs[3].text = $"<b>ATEŞLEME ARALIĞI:</b>  <color=#E2E8F0>{data.fireRateText}</color>";
+            _specsStatRowTMPs[4].text = $"<b>ÖZEL YETENEK:</b>  <color=#E2E8F0>{data.perkText}</color>";
         }
-
-        if (_specsModalBoxBg != null)
-            _specsModalBoxBg.sprite = MainMenuManager.GetHudSprite("hud_panel_frame", data.accentColor, new Color(0.03f, 0.06f, 0.12f, 0.98f), false);
-
-        if (_specsShowcaseBg != null)
-            _specsShowcaseBg.sprite = MainMenuManager.GetHudSprite("hud_panel_frame", new Color(data.accentColor.r, data.accentColor.g, data.accentColor.b, 0.7f), new Color(0.02f, 0.05f, 0.09f, 0.95f), false);
-
-        if (_specsModalBoxOutline != null)
-            _specsModalBoxOutline.effectColor = new Color(data.accentColor.r, data.accentColor.g, data.accentColor.b, 0.6f);
 
         _specsModalObj.SetActive(true);
         _specsModalObj.transform.SetAsLastSibling();
