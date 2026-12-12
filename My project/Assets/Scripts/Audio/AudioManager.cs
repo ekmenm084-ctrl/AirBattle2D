@@ -11,6 +11,7 @@ public class AudioManager : MonoBehaviour
     [Header("Ses Kaynakları")]
     private AudioSource _musicSource;
     private AudioSource _sfxSource;
+    private AudioSource _gunfireSource;
 
     [Header("Ses Klipleri")]
     public AudioClip battleThemeClip;
@@ -37,6 +38,8 @@ public class AudioManager : MonoBehaviour
     private AudioClip _comboTierClip;
     private AudioClip _thunderClip;
     private AudioClip _buttonClickClip;
+    private AudioClip _enemyGunClip;
+    private AudioClip[] _aircraftGunClips;
 
     private void Awake()
     {
@@ -100,8 +103,18 @@ public class AudioManager : MonoBehaviour
             _sfxSource = gameObject.AddComponent<AudioSource>();
             _sfxSource.loop = false;
             _sfxSource.playOnAwake = false;
-            _sfxSource.volume = isMuted ? 0f : sfxVolume;
+            // PlayOneShot zaten sfxVolume ile ölçeklediği için kaynak hacmi 1.0 tutulur (çift kısılma sfxVolume^2 engellenir)
+            _sfxSource.volume = isMuted ? 0f : 1f;
             _sfxSource.spatialBlend = 0f; // 2D Ses
+        }
+
+        if (_gunfireSource == null)
+        {
+            _gunfireSource = gameObject.AddComponent<AudioSource>();
+            _gunfireSource.loop = false;
+            _gunfireSource.playOnAwake = false;
+            _gunfireSource.volume = isMuted ? 0f : 1f;
+            _gunfireSource.spatialBlend = 0f; // 2D Ses
         }
     }
 
@@ -137,46 +150,167 @@ public class AudioManager : MonoBehaviour
     }
 
     /// <summary>
-    /// Uçak ateş ettiğinde dinamik mermi sesini oynatır.
-    /// Hafif perde (pitch) varyasyonu ile makineli top hissi verir.
+    /// Düşman uçakları veya genel atışlar için makineli top sesi oynatır.
     /// </summary>
     public void PlayGunfire(bool isHeavy = false)
     {
-        if (isMuted || gunfireClip == null || _sfxSource == null) return;
+        if (isMuted) return;
+        InitializeAudioSources();
+        EnsureAircraftGunClips();
+        if (_gunfireSource == null) return;
 
-        // Gerçekçi makineli tüfek hissi için ses perdesini hafif rastgeleştir
-        _sfxSource.pitch = Random.Range(0.92f, 1.08f);
+        AudioClip clip = _enemyGunClip != null ? _enemyGunClip : gunfireClip;
+        if (clip == null) return;
 
-        float vol = sfxVolume * (isHeavy ? 1.0f : 0.82f);
-        _sfxSource.PlayOneShot(gunfireClip, vol);
+        _gunfireSource.pitch = Random.Range(0.92f, 1.08f);
+        float vol = Mathf.Clamp01(sfxVolume * (isHeavy ? 0.58f : 0.44f));
+        _gunfireSource.PlayOneShot(clip, vol);
     }
 
     /// <summary>
-    /// Her uçağın kalibresine ve karakterine özel makineli top ateş sesi oynatır.
-    /// A-10: Tok ve gürleyen 30mm Avenger bası (BRRRTT)
-    /// F-22: Yüksek frekanslı süpersonik kamçı sesi
-    /// Su-57: Ağır Rus oto-top gümbürtüsü
-    /// F-35: Seri ve keskin modern gatling vuruşları
-    /// KAAN: Zirve rezonanslı hipersonik gürleme
-    /// F-16: Klasik dengeli 20mm Vulcan
+    /// Her uçağın kendine özgü sentezlenmiş 44.1kHz silah sesini oynatır:
+    /// F-16: 20mm M61A1 Vulcan (keskin mekanik seri top)
+    /// A-10: 30mm GAU-8 Avenger (gürleyen derin bas BRRRRT)
+    /// F-22: Çift M61A2 Süpersonik Vulcan (keskin süpersonik çift kamçı)
+    /// Su-57: Çift 30mm GSh-30-1 Plazma (ağır oto-top + rezonanslı plazma)
+    /// F-35: Üçlü 25mm GAU-22/A İyon Salvosu (seri 3'lü modern iyon gatling)
+    /// KAAN: Üçlü Milli Kinetik Batarya (derin hipersonik kinetik + plazma gürlemesi)
     /// </summary>
     public void PlayGunfireForAircraft(HangarManager.AircraftType type, bool isSalvo = false)
     {
-        if (isMuted || gunfireClip == null || _sfxSource == null) return;
+        if (isMuted) return;
+        InitializeAudioSources();
+        EnsureAircraftGunClips();
+        if (_gunfireSource == null) return;
 
-        float targetPitch = type switch
+        int idx = Mathf.Clamp((int)type, 0, 5);
+        AudioClip clip = (_aircraftGunClips != null && idx < _aircraftGunClips.Length && _aircraftGunClips[idx] != null)
+            ? _aircraftGunClips[idx]
+            : gunfireClip;
+        if (clip == null) return;
+
+        _gunfireSource.pitch = Random.Range(0.96f, 1.04f);
+        float gain = type == HangarManager.AircraftType.A10TankBuster ? 0.96f : (isSalvo ? 0.88f : 0.82f);
+        float vol = Mathf.Clamp01(sfxVolume * gain);
+        _gunfireSource.PlayOneShot(clip, vol);
+    }
+
+    private void EnsureAircraftGunClips()
+    {
+        if (_aircraftGunClips != null && _aircraftGunClips.Length == 6 && _aircraftGunClips[0] != null)
+            return;
+
+        const int sr = 44100;
+        _aircraftGunClips = new AudioClip[6];
+
+        // 0: F-16 VIPER — 20mm M61A1 Vulcan (Keskin, tok, dengeli döner top darbesi)
+        _aircraftGunClips[(int)HangarManager.AircraftType.F16Viper] = BuildWeaponClip("Gun_F16_Vulcan", sr, 0.115f, (t, n, noise) =>
         {
-            HangarManager.AircraftType.A10TankBuster => Random.Range(0.64f, 0.72f),
-            HangarManager.AircraftType.F22Raptor     => Random.Range(0.92f, 1.00f),
-            HangarManager.AircraftType.Su57Felon     => Random.Range(0.74f, 0.82f),
-            HangarManager.AircraftType.F35Lightning  => Random.Range(0.86f, 0.94f),
-            HangarManager.AircraftType.KaanApex      => Random.Range(0.80f, 0.88f),
-            _                                        => Random.Range(0.82f, 0.90f)
-        };
+            float punchFreq = Mathf.Lerp(520f, 115f, Mathf.Pow(n, 0.65f));
+            float env = Mathf.Exp(-n * 6.8f) * (1f - Mathf.Exp(-n * 180f));
+            float rotary = 0.72f + 0.28f * Mathf.Sin(2f * Mathf.PI * 36f * t);
+            float body = Mathf.Sin(2f * Mathf.PI * punchFreq * t) * 0.62f;
+            float crack = noise * Mathf.Exp(-n * 11f) * 0.52f;
+            return (body + crack) * env * rotary * 0.92f;
+        }, cutoffHz: 2600f);
 
-        float vol = sfxVolume * (type == HangarManager.AircraftType.A10TankBuster ? 1.05f : (isSalvo ? 0.95f : 0.85f));
-        _sfxSource.pitch = targetPitch;
-        _sfxSource.PlayOneShot(gunfireClip, vol);
+        // 1: A-10 TANK BUSTER — 30mm GAU-8 Avenger ("BRRRRT" ağır 30mm döner top gürlemesi)
+        _aircraftGunClips[(int)HangarManager.AircraftType.A10TankBuster] = BuildWeaponClip("Gun_A10_Avenger", sr, 0.175f, (t, n, noise) =>
+        {
+            float subFreq = Mathf.Lerp(105f, 44f, n);
+            float brrtPulse = 0.55f + 0.45f * Mathf.Sign(Mathf.Sin(2f * Mathf.PI * 66f * t));
+            float env = Mathf.Exp(-n * 4.2f) * (1f - Mathf.Exp(-n * 140f));
+            float bass = Mathf.Sin(2f * Mathf.PI * subFreq * t) * 0.78f + Mathf.Sin(2f * Mathf.PI * subFreq * 2f * t) * 0.34f;
+            float roar = noise * (0.48f + 0.35f * brrtPulse) * Mathf.Exp(-n * 5.5f);
+            return (bass * (0.75f + 0.25f * brrtPulse) + roar) * env * 0.95f;
+        }, cutoffHz: 1450f);
+
+        // 2: F-22 RAPTOR — Çift M61A2 Süpersonik Vulcan (Keskin süpersonik çift kamçı vuruşu)
+        _aircraftGunClips[(int)HangarManager.AircraftType.F22Raptor] = BuildWeaponClip("Gun_F22_Supersonic", sr, 0.125f, (t, n, noise) =>
+        {
+            float whipFreq = Mathf.Lerp(1350f, 195f, Mathf.Pow(n, 0.45f));
+            float twinTap = (n < 0.36f) ? 1.0f : (0.55f + 0.45f * Mathf.Exp(-(n - 0.36f) * 14f));
+            float env = Mathf.Exp(-n * 6.5f) * (1f - Mathf.Exp(-n * 220f));
+            float core = Mathf.Sin(2f * Mathf.PI * whipFreq * t) * 0.55f + Mathf.Sin(2f * Mathf.PI * whipFreq * 1.5f * t) * 0.22f;
+            float snap = noise * Mathf.Exp(-n * 9.5f) * 0.55f;
+            return (core + snap) * env * twinTap * 0.90f;
+        }, cutoffHz: 3600f);
+
+        // 3: SU-57 FELON — Çift 30mm GSh-30-1 Plazma (Ağır oto-top + rezonanslı plazma hırıltısı)
+        _aircraftGunClips[(int)HangarManager.AircraftType.Su57Felon] = BuildWeaponClip("Gun_Su57_Plasma", sr, 0.150f, (t, n, noise) =>
+        {
+            float thumpFreq = Mathf.Lerp(170f, 52f, n);
+            float plasmaFreq = Mathf.Lerp(460f, 140f, n);
+            float fm = Mathf.Sin(2f * Mathf.PI * 115f * t) * 2.2f;
+            float env = Mathf.Exp(-n * 5.0f) * (1f - Mathf.Exp(-n * 160f));
+            float cannon = Mathf.Sin(2f * Mathf.PI * thumpFreq * t) * 0.65f;
+            float plasma = Mathf.Sin(2f * Mathf.PI * plasmaFreq * t + fm) * 0.40f;
+            float blast = noise * Mathf.Exp(-n * 8.5f) * 0.42f;
+            return (cannon + plasma + blast) * env * 0.92f;
+        }, cutoffHz: 2200f);
+
+        // 4: F-35 LIGHTNING II — Üçlü 25mm GAU-22/A İyon Salvosu (3'lü seri modern iyon darbesi)
+        _aircraftGunClips[(int)HangarManager.AircraftType.F35Lightning] = BuildWeaponClip("Gun_F35_IonSalvo", sr, 0.135f, (t, n, noise) =>
+        {
+            float ionFreq = Mathf.Lerp(920f, 260f, Mathf.Pow(n, 0.55f));
+            float burst3 = 0.58f + 0.42f * Mathf.Abs(Mathf.Sin(Mathf.PI * 3f * n));
+            float env = Mathf.Exp(-n * 5.4f) * (1f - Mathf.Exp(-n * 200f));
+            float ion = Mathf.Sin(2f * Mathf.PI * ionFreq * t) * 0.52f + Mathf.Sin(2f * Mathf.PI * (ionFreq * 2.02f) * t) * 0.24f;
+            float punch = Mathf.Sin(2f * Mathf.PI * Mathf.Lerp(260f, 88f, n) * t) * 0.36f;
+            float crisp = noise * Mathf.Exp(-n * 10f) * 0.38f;
+            return (ion + punch + crisp) * env * burst3 * 0.90f;
+        }, cutoffHz: 3400f);
+
+        // 5: KAAN TF-X — Üçlü Milli Kinetik Plazma Bataryası (Derin hipersonik kinetik + plazma akoru)
+        _aircraftGunClips[(int)HangarManager.AircraftType.KaanApex] = BuildWeaponClip("Gun_KAAN_Kinetic", sr, 0.160f, (t, n, noise) =>
+        {
+            float railBass = Mathf.Lerp(145f, 46f, n);
+            float harmonic = Mathf.Lerp(740f, 220f, Mathf.Pow(n, 0.55f));
+            float env = Mathf.Exp(-n * 4.6f) * (1f - Mathf.Exp(-n * 190f));
+            float bass = Mathf.Sin(2f * Mathf.PI * railBass * t) * 0.68f;
+            float energy = (Mathf.Sin(2f * Mathf.PI * harmonic * t) + 0.5f * Mathf.Sin(2f * Mathf.PI * harmonic * 1.498f * t)) * 0.34f;
+            float crack = noise * Mathf.Exp(-n * 8.0f) * 0.46f;
+            return (bass + energy + crack) * env * 0.95f;
+        }, cutoffHz: 3200f);
+
+        // Düşman uçağı: Daha yumuşak ve ayırt edilebilir klasik makineli top sesi
+        _enemyGunClip = BuildWeaponClip("Gun_Enemy_Standard", sr, 0.095f, (t, n, noise) =>
+        {
+            float f = Mathf.Lerp(360f, 110f, n);
+            float env = Mathf.Exp(-n * 8.0f) * (1f - Mathf.Exp(-n * 150f));
+            return (Mathf.Sin(2f * Mathf.PI * f * t) * 0.50f + noise * 0.42f) * env * 0.78f;
+        }, cutoffHz: 1800f);
+    }
+
+    private AudioClip BuildWeaponClip(string clipName, int sampleRate, float duration, System.Func<float, float, float, float> sampleFunc, float cutoffHz = 2400f)
+    {
+        int totalSamples = Mathf.Max(1, Mathf.RoundToInt(sampleRate * duration));
+        float[] data = new float[totalSamples];
+
+        float rc = 1f / (2f * Mathf.PI * Mathf.Max(150f, cutoffHz));
+        float dt = 1f / sampleRate;
+        float alpha = dt / (rc + dt);
+        float filtered = 0f;
+        uint seed = (uint)(clipName.GetHashCode() ^ 0x5A3C9E17);
+
+        for (int i = 0; i < totalSamples; i++)
+        {
+            seed ^= seed << 13;
+            seed ^= seed >> 17;
+            seed ^= seed << 5;
+            float noise = ((seed & 0xFFFF) / 32767.5f) - 1f;
+
+            float t = (float)i / sampleRate;
+            float n = (float)i / totalSamples;
+            float raw = Mathf.Clamp(sampleFunc(t, n, noise), -1f, 1f);
+            filtered += alpha * (raw - filtered);
+            // Yumuşak doygunluk (soft-clip) ile tok ve dolgun ses
+            data[i] = Mathf.Clamp((float)System.Math.Tanh(filtered * 1.45), -0.95f, 0.95f);
+        }
+
+        AudioClip clip = AudioClip.Create(clipName, totalSamples, 1, sampleRate, false);
+        clip.SetData(data, 0);
+        return clip;
     }
 
     /// <summary>
@@ -493,9 +627,9 @@ public class AudioManager : MonoBehaviour
         MarkPrefsDirty();
 
         if (_sfxSource != null)
-        {
-            _sfxSource.volume = isMuted ? 0f : sfxVolume;
-        }
+            _sfxSource.volume = isMuted ? 0f : 1f;
+        if (_gunfireSource != null)
+            _gunfireSource.volume = isMuted ? 0f : 1f;
     }
 
     private Coroutine _duckCoroutine;
@@ -547,7 +681,9 @@ public class AudioManager : MonoBehaviour
             _musicSource.volume = isMuted ? 0f : musicVolume;
 
         if (_sfxSource != null)
-            _sfxSource.volume = isMuted ? 0f : sfxVolume;
+            _sfxSource.volume = isMuted ? 0f : 1f;
+        if (_gunfireSource != null)
+            _gunfireSource.volume = isMuted ? 0f : 1f;
     }
 }
 

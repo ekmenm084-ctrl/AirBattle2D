@@ -212,14 +212,14 @@ public class PlaneShooter : MonoBehaviour
             TriggerMuzzleFlash(rightPos, spawnRot);
         }
 
-        // Dinamik Makineli Top Sesi
+        // Her uçağa özel dinamik makineli top / plazma ateş sesi
         if (!isEnemy)
         {
-            AudioManager.Instance?.PlayGunfireForAircraft(aircraftType, effectiveBullets > 1);
+            AudioManager.EnsureInstance()?.PlayGunfireForAircraft(aircraftType, effectiveBullets > 1);
         }
         else
         {
-            AudioManager.Instance?.PlayGunfire(effectiveBullets > 1);
+            AudioManager.EnsureInstance()?.PlayGunfire(effectiveBullets > 1);
         }
 
         // Namlu ateşleme görsel geri bildirimi (Sprite ölçek tepmesi)
