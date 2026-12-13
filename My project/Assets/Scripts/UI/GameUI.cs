@@ -1252,7 +1252,12 @@ public class GameUI : MonoBehaviour
                 _ultiBarTMP.text = "ULTİ • AŞIRI YÜK";
                 if (_ultiBarPctTMP != null)
                 {
-                    _ultiBarPctTMP.text = $"{pcm.overdriveRemaining:F1}s";
+                    int key = 100000 + Mathf.RoundToInt(pcm.overdriveRemaining * 10f);
+                    if (key != _lastUltiPctKey)
+                    {
+                        _lastUltiPctKey = key;
+                        _ultiBarPctTMP.text = $"{pcm.overdriveRemaining:F1}s";
+                    }
                     _ultiBarPctTMP.color = new Color(1f, 0.85f, 0.35f, 1f);
                 }
             }
@@ -1268,6 +1273,7 @@ public class GameUI : MonoBehaviour
                     _ultiBarFillImg.color = Color.Lerp(GameSettings.GetCockpitUltiBarColor(), new Color(1f, 0.88f, 0.35f, 1f), pulse);
                     if (_ultiBarPctTMP != null)
                     {
+                        _lastUltiPctKey = int.MinValue;
                         _ultiBarPctTMP.text = "%100";
                         _ultiBarPctTMP.color = new Color(1f, 0.88f, 0.35f, 1f);
                     }
@@ -1277,7 +1283,12 @@ public class GameUI : MonoBehaviour
                     _ultiBarFillImg.color = GameSettings.GetCockpitUltiBarColor();
                     if (_ultiBarPctTMP != null)
                     {
-                        _ultiBarPctTMP.text = $"%{(int)pcm.currentUlti}";
+                        int key = (int)pcm.currentUlti;
+                        if (key != _lastUltiPctKey)
+                        {
+                            _lastUltiPctKey = key;
+                            _ultiBarPctTMP.text = $"%{key}";
+                        }
                         _ultiBarPctTMP.color = Color.white;
                     }
                 }
@@ -1291,12 +1302,18 @@ public class GameUI : MonoBehaviour
             if (rem > 0.05f)
             {
                 _dodgeFillImg.fillAmount = (rem / pcm.dodgeCooldown);
-                _dodgeBtnTMP.text = $"{rem:F1}s";
+                int dKey = Mathf.RoundToInt(rem * 10f) + 1;
+                if (dKey != _lastDodgeKey)
+                {
+                    _lastDodgeKey = dKey;
+                    _dodgeBtnTMP.text = $"{rem:F1}s";
+                }
                 _dodgeBtnTMP.color = new Color(0.75f, 0.82f, 0.90f);
             }
             else
             {
                 _dodgeFillImg.fillAmount = 0f;
+                _lastDodgeKey = 0;
                 _dodgeBtnTMP.text = "KAÇIŞ\n<size=60%><color=#60A5FA>[ SHIFT ]</color></size>";
                 _dodgeBtnTMP.color = Color.white;
             }
@@ -1308,13 +1325,19 @@ public class GameUI : MonoBehaviour
             if (pcm.isOverdriveActive)
             {
                 _ultiFillImg.fillAmount = Mathf.Clamp01(pcm.overdriveRemaining / pcm.overdriveDuration);
-                _ultiBtnTMP.text = $"<size=68%><color=#F6B94D>AKTİF</color></size>\n<size=105%><color=#FFFFFF><b>{pcm.overdriveRemaining:F1}s</b></color></size>\n<size=56%><color=#94A3B8>[ E ]</color></size>";
+                int uKey = 100000 + Mathf.RoundToInt(pcm.overdriveRemaining * 10f);
+                if (uKey != _lastUltiBtnKey)
+                {
+                    _lastUltiBtnKey = uKey;
+                    _ultiBtnTMP.text = $"<size=68%><color=#F6B94D>AKTİF</color></size>\n<size=105%><color=#FFFFFF><b>{pcm.overdriveRemaining:F1}s</b></color></size>\n<size=56%><color=#94A3B8>[ E ]</color></size>";
+                }
                 _ultiBtnTMP.color = Color.white;
                 _ultiBtnObj.transform.localScale = _ultiBtnBaseScale;
             }
             else if (pcm.IsUltiReady)
             {
                 _ultiFillImg.fillAmount = 1f;
+                _lastUltiBtnKey = int.MinValue;
                 _ultiBtnTMP.text = "<size=72%><color=#FFFFFF>ULTİ</color></size>\n<size=95%><color=#F6B94D><b>HAZIR!</b></color></size>\n<size=56%><color=#FDE047>[ E ]</color></size>";
                 _ultiBtnTMP.color = Color.white;
 
@@ -1325,7 +1348,12 @@ public class GameUI : MonoBehaviour
             {
                 float chargeRatio = Mathf.Clamp01(pcm.currentUlti / pcm.maxUlti);
                 _ultiFillImg.fillAmount = chargeRatio;
-                _ultiBtnTMP.text = $"<size=72%><color=#E2E8F0>ULTİ</color></size>\n<size=110%><color=#F6B94D><b>%{(int)pcm.currentUlti}</b></color></size>\n<size=56%><color=#94A3B8>[ E ]</color></size>";
+                int cKey = (int)pcm.currentUlti;
+                if (cKey != _lastUltiBtnKey)
+                {
+                    _lastUltiBtnKey = cKey;
+                    _ultiBtnTMP.text = $"<size=72%><color=#E2E8F0>ULTİ</color></size>\n<size=110%><color=#F6B94D><b>%{cKey}</b></color></size>\n<size=56%><color=#94A3B8>[ E ]</color></size>";
+                }
                 _ultiBtnTMP.color = Color.white;
                 _ultiBtnObj.transform.localScale = _ultiBtnBaseScale;
             }
@@ -1397,10 +1425,15 @@ public class GameUI : MonoBehaviour
     private int _lastHudScreenW = -1;
     private int _lastHudScreenH = -1;
 
+    private int _lastWaveBadgeKey = int.MinValue;
+    private int _lastUltiPctKey = int.MinValue;
+    private int _lastDodgeKey = int.MinValue;
+    private int _lastUltiBtnKey = int.MinValue;
+
     private void Update()
     {
-        MainMenuManager menu = FindObjectOfType<MainMenuManager>(true);
-        bool isMenuOpen = (menu != null && menu.gameObject.activeInHierarchy && menu.IsAnyMenuPanelOpen());
+        MainMenuManager menu = MainMenuManager.GetCached();
+        bool isMenuOpen = (menu != null && menu.IsAnyMenuPanelOpen());
         bool isCinematicActive = (StoryCampaignManager.Instance != null && StoryCampaignManager.Instance.IsCinematicActive);
         bool isPausedOrModal = AudioSettingsUI.IsGamePaused || (GameOverUI.Instance != null && GameOverUI.Instance.IsShowing);
         bool shouldHideAll = isMenuOpen || isCinematicActive || isPausedOrModal;
@@ -1527,14 +1560,21 @@ public class GameUI : MonoBehaviour
                 int m = (int)(t / 60f);
                 int s = (int)(t % 60f);
                 int ms = (int)((t * 10f) % 10f);
-                _waveBadgeTMP.text = $"MERMİ CEHENNEMİ: <color=#FF4081><b>{m:00}:{s:00}.{ms}</b></color> (KADEME {GameManager.Instance.bulletHellTier})";
+                // Performans: metin yalnızca gösterilen değer değiştiğinde yeniden oluşturulur (her karede TMP mesh + GC yerine 10 Hz)
+                int badgeKey = 1000000000 + (int)(t * 10f) * 10 + Mathf.Clamp(GameManager.Instance.bulletHellTier, 0, 9);
+                if (badgeKey == _lastWaveBadgeKey) return;
+                _lastWaveBadgeKey = badgeKey;
+                _waveBadgeTMP.text = $"YOĞUN ATEŞ HATTI: <color=#FF4081><b>{m:00}:{s:00}.{ms}</b></color> (KADEME {GameManager.Instance.bulletHellTier})";
             }
             else if (GameManager.Instance.CurrentMode == GameManager.GameMode.TimeAttack)
             {
                 float rem = GameManager.Instance.timeAttackRemaining;
                 int kills = GameManager.Instance.timeAttackKills;
+                int badgeKey = -(Mathf.RoundToInt(rem * 10f) * 1000 + Mathf.Clamp(kills, 0, 999)) - 1;
+                if (badgeKey == _lastWaveBadgeKey) return;
+                _lastWaveBadgeKey = badgeKey;
                 string timerColor = (rem <= 10f) ? "#FF1744" : (rem <= 20f ? "#FFA000" : "#00E5FF");
-                _waveBadgeTMP.text = $"ZAMAN TAARRUZU: <color={timerColor}><b>{rem:0.0}s</b></color> • İMHA: <b>{kills}</b>";
+                _waveBadgeTMP.text = $"YILDIRIM ÖNLEME: <color={timerColor}><b>{rem:0.0}s</b></color> • İMHA: <b>{kills}</b>";
             }
         }
     }
@@ -1556,7 +1596,9 @@ public class GameUI : MonoBehaviour
             {
                 if (isTwoPlayer)
                 {
-                    _p1TmpLabel.text = $"<b><color=#FFFFFF>OYUNCU 1 %{hpInt}</color></b> <color=#82AABF>({rawHp} HP)</color>";
+                    float p1DuelShield = plane1Health.currentEnemyShield + (PlayerUpgradeManager.Instance != null ? PlayerUpgradeManager.Instance.currentShield : 0f);
+                    string p1ShieldTxt = p1DuelShield > 0f ? $" <color=#00E5FF>[+{Mathf.CeilToInt(p1DuelShield)}]</color>" : "";
+                    _p1TmpLabel.text = $"<b><color=#FFFFFF>OYUNCU 1 %{hpInt}</color></b> <color=#82AABF>({rawHp} HP)</color>{p1ShieldTxt}";
                     if (_p1LivesTmpLabel != null) _p1LivesTmpLabel.text = "";
                 }
                 else
@@ -1591,12 +1633,15 @@ public class GameUI : MonoBehaviour
             {
                 if (_p2TmpLabel != null)
                 {
-                    _p2TmpLabel.text = $"OYUNCU 2: %{hpInt} ({rawHp} HP)";
+                    string p2ShieldTxt = plane2Health.HasEnemyShield
+                        ? $" <color=#00E5FF>[+{Mathf.CeilToInt(plane2Health.currentEnemyShield)}]</color>"
+                        : "";
+                    _p2TmpLabel.text = $"OYUNCU 2: %{hpInt} ({rawHp} HP){p2ShieldTxt}";
                     _p2TmpLabel.color = new Color(1f, 0.6f, 0.2f);
                 }
                 if (_waveBadgeTMP != null)
                 {
-                    _waveBadgeTMP.text = "2 OYUNCULU DUELLO";
+                    _waveBadgeTMP.text = "İKİLİ TAKTİK DÜELLO";
                 }
             }
             else
@@ -1633,7 +1678,7 @@ public class GameUI : MonoBehaviour
                     }
                     else if (GameManager.Instance != null && GameManager.Instance.CurrentMode == GameManager.GameMode.Hardcore)
                     {
-                        _p2TmpLabel.text = $"{phasePrefix}HARDCORE BOSS #{wave} [{archTag}]: %{hpInt} ({rawHp} HP){enemyShieldTxt}";
+                        _p2TmpLabel.text = $"{phasePrefix}DEMİR KANAT BOSS #{wave} [{archTag}]: %{hpInt} ({rawHp} HP){enemyShieldTxt}";
                         _p2TmpLabel.color = bpc != null && bpc.IsPhase3 ? new Color(1f, 0.1f, 0.5f) : new Color(1f, 0.25f, 0.25f);
                     }
                     else if (isBoss)
@@ -1682,25 +1727,25 @@ public class GameUI : MonoBehaviour
                     {
                         int best = ProfileManager.GetInt("AirBattle_EndlessHighScore", 1);
                         _waveBadgeTMP.text = isBoss
-                            ? $"<color=#F1C40F>SONSUZ BOSS: DALGA {wave}</color> {diffTag}"
-                            : $"SONSUZ İT DALAŞI: {wave} (REKOR: {best}) {diffTag}";
+                            ? $"<color=#F1C40F>SONSUZ HAREKÂT BOSS: DALGA {wave}</color> {diffTag}"
+                            : $"SONSUZ HAVA HAREKÂTI: {wave} (REKOR: {best}) {diffTag}";
                     }
                     else if (GameManager.Instance != null && GameManager.Instance.CurrentMode == GameManager.GameMode.BossRush)
                     {
-                        _waveBadgeTMP.text = $"<color=#E74C3C>BOSS RUSH: {wave} / 4</color> {diffTag}";
+                        _waveBadgeTMP.text = $"<color=#E74C3C>AS FİLOSU TAARRUZU: {wave} / 4</color> {diffTag}";
                     }
                     else if (GameManager.Instance != null && GameManager.Instance.CurrentMode == GameManager.GameMode.BulletHell)
                     {
-                        _waveBadgeTMP.text = $"MERMİ CEHENNEMİ: 00:00.0 (KADEME 1) {diffTag}";
+                        _waveBadgeTMP.text = $"YOĞUN ATEŞ HATTI: 00:00.0 (KADEME 1) {diffTag}";
                     }
                     else if (GameManager.Instance != null && GameManager.Instance.CurrentMode == GameManager.GameMode.TimeAttack)
                     {
-                        _waveBadgeTMP.text = $"ZAMAN TAARRUZU: 60.0s • İMHA: 0 {diffTag}";
+                        _waveBadgeTMP.text = $"YILDIRIM ÖNLEME: 60.0s • İMHA: 0 {diffTag}";
                     }
                     else if (GameManager.Instance != null && GameManager.Instance.CurrentMode == GameManager.GameMode.Hardcore)
                     {
                         int best = ProfileManager.GetInt("AirBattle_HardcoreHighScore", 0);
-                        _waveBadgeTMP.text = $"<color=#FF2222>[HC] HARDCORE BOSS #{wave}</color> (REKOR: {best}) {diffTag}";
+                        _waveBadgeTMP.text = $"<color=#FF2222>DEMİR KANAT BOSS #{wave}</color> (REKOR: {best}) {diffTag}";
                     }
                     else
                     {

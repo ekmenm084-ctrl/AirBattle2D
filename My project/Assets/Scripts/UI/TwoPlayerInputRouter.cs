@@ -65,7 +65,7 @@ public class TwoPlayerInputRouter : MonoBehaviour
 
     private void Update()
     {
-        MainMenuManager menu = FindObjectOfType<MainMenuManager>();
+        MainMenuManager menu = MainMenuManager.GetCached();
         bool isMenuOpen = (menu != null && menu.gameObject.activeInHierarchy);
         bool isOnline = (GameSettings.SelectedMode == GameSettings.GameMode.Online) ||
                         (GameManager.Instance != null && GameManager.Instance.CurrentMode == GameManager.GameMode.TwoPlayer);
@@ -124,7 +124,7 @@ public class TwoPlayerInputRouter : MonoBehaviour
         }
 
         bool isOnline = (GameSettings.SelectedMode == GameSettings.GameMode.Online);
-        MainMenuManager menu = FindObjectOfType<MainMenuManager>();
+        MainMenuManager menu = MainMenuManager.GetCached();
         bool isMenuOpen = (menu != null && menu.gameObject.activeInHierarchy);
         p2ControlsRoot.SetActive(isOnline && !isMenuOpen);
 
@@ -392,7 +392,7 @@ public class TwoPlayerInputRouter : MonoBehaviour
         EnsureP2UIHierarchy();
         FindPlane2Shooter();
 
-        MainMenuManager menu = FindObjectOfType<MainMenuManager>();
+        MainMenuManager menu = MainMenuManager.GetCached();
         bool isMenuOpen = (menu != null && menu.gameObject.activeInHierarchy);
 
         if (p2ControlsRoot != null)

@@ -31,6 +31,7 @@ public class CockpitThemeDirector : MonoBehaviour
     private static Shader _cachedUiShader;
     private static Material _radarGreenUiMat;
     private static Material _stealthGoldUiMat;
+    private static Material _blitMat;
     private static readonly int ThemeModeProp = Shader.PropertyToID("_ThemeMode");
     private static readonly int MainTexProp = Shader.PropertyToID("_MainTex");
 
@@ -113,9 +114,13 @@ public class CockpitThemeDirector : MonoBehaviour
 
     private void LateUpdate()
     {
+        // Varsayılan Siber Mavi temada her kare/timer sahne taraması gerekmez (ApplyThemeNow zaten geri yükler)
+        if (GameSettings.SelectedCockpitTheme == GameSettings.CockpitTheme.CyberBlue)
+            return;
+
         if (Time.unscaledTime >= _nextScanTime)
         {
-            _nextScanTime = Time.unscaledTime + 0.10f;
+            _nextScanTime = Time.unscaledTime + 0.40f;
             SyncActiveSceneVisuals(includeInactive: false);
         }
     }
@@ -177,6 +182,27 @@ public class CockpitThemeDirector : MonoBehaviour
         }
         _stealthGoldUiMat.SetFloat(ThemeModeProp, 2f);
         return _stealthGoldUiMat;
+    }
+
+    /// <summary>
+    /// Dünya sprite'larını CPU'ya kopyalamak için kullanılan ayrı blit materyali.
+    /// NOT: Bu pass UI shader'ının içinde OLMAMALI; Unity Canvas bir materyalin TÜM pass'lerini çizer,
+    /// bu da butonlarda/slider'larda Blend Off ile gürültülü/opak artefaktlara yol açıyordu.
+    /// </summary>
+    private static Material GetBlitMaterial(GameSettings.CockpitTheme theme)
+    {
+        if (theme == GameSettings.CockpitTheme.CyberBlue)
+            return null;
+
+        if (_blitMat == null)
+        {
+            Shader sh = Resources.Load<Shader>("Shaders/CockpitThemeBlit");
+            if (sh == null) sh = Shader.Find("Hidden/CockpitThemeBlit");
+            if (sh == null) return null;
+            _blitMat = new Material(sh) { name = "CockpitThemeBlit", hideFlags = HideFlags.HideAndDontSave };
+        }
+        _blitMat.SetFloat(ThemeModeProp, theme == GameSettings.CockpitTheme.RadarGreen ? 1f : 2f);
+        return _blitMat;
     }
 
     private static bool IsOurThemeMaterial(Material m)
@@ -493,17 +519,15 @@ public class CockpitThemeDirector : MonoBehaviour
         Texture2D srcTex = originalSprite.texture;
         float ppu = originalSprite.pixelsPerUnit > 0f ? originalSprite.pixelsPerUnit : 100f;
 
-        // 1. Öncelik: GPU Blit (CockpitThemeUI.shader Pass 1 ile birebir aynı renk eğrisi)
-        Material themeMat = GetThemeMaterial(theme);
+        // 1. Öncelik: GPU Blit (ayrı Hidden/CockpitThemeBlit shader'ı; UI materyali ile paylaşılmaz)
+        Material themeMat = GetBlitMaterial(theme);
         if (srcTex != null && themeMat != null)
         {
             RenderTexture prevActive = RenderTexture.active;
             RenderTexture rt = RenderTexture.GetTemporary(srcTex.width, srcTex.height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
             try
             {
-                themeMat.SetTexture(MainTexProp, srcTex);
-                int blitPass = themeMat.passCount > 1 ? 1 : 0;
-                Graphics.Blit(srcTex, rt, themeMat, blitPass);
+                Graphics.Blit(srcTex, rt, themeMat, 0);
                 RenderTexture.active = rt;
 
                 Texture2D outTex = new Texture2D(srcTex.width, srcTex.height, TextureFormat.RGBA32, false, false);

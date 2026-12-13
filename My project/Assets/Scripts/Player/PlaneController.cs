@@ -36,7 +36,7 @@ public class PlaneController : MonoBehaviour
         _rb.gravityScale = 0f;
         _rb.linearDamping = 2f;
         _rb.constraints = RigidbodyConstraints2D.FreezePositionY | RigidbodyConstraints2D.FreezeRotation;
-        transform.localScale = new Vector3(0.86f, 0.86f, 1f);
+        transform.localScale = new Vector3(0.98f, 0.98f, 1f);
     }
 
     private void Start()

@@ -77,6 +77,8 @@ public class BossPatternController : MonoBehaviour
         }
     }
 
+    private static Material _cachedBossLineMat;
+
     private LineRenderer SetupLineRenderer(GameObject lineObj)
     {
         LineRenderer lr = lineObj.AddComponent<LineRenderer>();
@@ -85,9 +87,13 @@ public class BossPatternController : MonoBehaviour
         lr.sortingOrder = 18;
         lr.numCapVertices = 4;
 
-        Shader shader = Shader.Find("Sprites/Default");
-        if (shader != null)
-            lr.material = new Material(shader);
+        if (_cachedBossLineMat == null)
+        {
+            Shader shader = Shader.Find("Sprites/Default");
+            if (shader != null) _cachedBossLineMat = new Material(shader);
+        }
+        if (_cachedBossLineMat != null)
+            lr.sharedMaterial = _cachedBossLineMat;
 
         lr.enabled = false;
         return lr;

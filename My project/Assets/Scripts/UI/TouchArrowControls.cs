@@ -117,18 +117,6 @@ public class TouchArrowControls : MonoBehaviour
         if (activeRight) input += 1f;
         HorizontalInput = Mathf.Clamp(input, -1f, 1f);
 
-        // PC Hızlı Test Kısayolu: [C] tuşuyla Joystick / Ok Tuşları arasında anında geçiş
-        try
-        {
-            if (Input.GetKeyDown(KeyCode.C))
-            {
-                GameSettings.ToggleControlType();
-                UpdateVisibility();
-                Debug.Log($"[TouchArrowControls] Kontrol Şeması Değiştirildi (C Kısayolu): {GameSettings.SelectedControl}");
-            }
-        }
-        catch { }
-
         UpdateVisibility();
         UpdatePlaneAlignmentTransparency();
     }
@@ -178,13 +166,13 @@ public class TouchArrowControls : MonoBehaviour
                 float planeMaxX = planeXFromLeft + wingReachPx;
 
                 RectTransform rRt = _rootContainer.GetComponent<RectTransform>();
-                float rootX = rRt != null ? rRt.anchoredPosition.x : 28f;
+                float rootX = rRt != null ? rRt.anchoredPosition.x : 76f;
 
                 if (leftButtonObj != null)
                 {
                     RectTransform lRt = leftButtonObj.GetComponent<RectTransform>();
-                    float cX = rootX + (lRt != null ? lRt.anchoredPosition.x : 94f);
-                    float halfW = (lRt != null ? lRt.sizeDelta.x : 184f) * 0.5f;
+                    float cX = rootX + (lRt != null ? lRt.anchoredPosition.x : 105f);
+                    float halfW = (lRt != null ? lRt.sizeDelta.x : 206f) * 0.5f;
                     float gap = 0f;
                     if (planeMinX > cX + halfW) gap = planeMinX - (cX + halfW);
                     else if (planeMaxX < cX - halfW) gap = (cX - halfW) - planeMaxX;
@@ -194,8 +182,8 @@ public class TouchArrowControls : MonoBehaviour
                 if (rightButtonObj != null)
                 {
                     RectTransform rrRt = rightButtonObj.GetComponent<RectTransform>();
-                    float cX = rootX + (rrRt != null ? rrRt.anchoredPosition.x : 330f);
-                    float halfW = (rrRt != null ? rrRt.sizeDelta.x : 184f) * 0.5f;
+                    float cX = rootX + (rrRt != null ? rrRt.anchoredPosition.x : 365f);
+                    float halfW = (rrRt != null ? rrRt.sizeDelta.x : 206f) * 0.5f;
                     float gap = 0f;
                     if (planeMinX > cX + halfW) gap = planeMinX - (cX + halfW);
                     else if (planeMaxX < cX - halfW) gap = (cX - halfW) - planeMaxX;
@@ -324,16 +312,16 @@ public class TouchArrowControls : MonoBehaviour
         }
 
         bool portraitDuel = MainMenuManager.IsPortraitDuelModeActive();
-        Vector2 btnSize = portraitDuel ? new Vector2(148f, 136f) : new Vector2(184f, 168f);
-        Vector2 leftPos = portraitDuel ? new Vector2(76f, 72f) : new Vector2(94f, 88f);
-        Vector2 rightPos = portraitDuel ? new Vector2(262f, 72f) : new Vector2(330f, 88f);
+        Vector2 btnSize = portraitDuel ? new Vector2(164f, 150f) : new Vector2(206f, 188f);
+        Vector2 leftPos = portraitDuel ? new Vector2(84f, 78f) : new Vector2(105f, 98f);
+        Vector2 rightPos = portraitDuel ? new Vector2(288f, 78f) : new Vector2(365f, 98f);
 
         RectTransform rRt = _rootContainer.GetComponent<RectTransform>() ?? _rootContainer.AddComponent<RectTransform>();
         rRt.anchorMin = new Vector2(0f, 0f);
         rRt.anchorMax = new Vector2(0f, 0f);
         rRt.pivot = new Vector2(0f, 0f);
-        rRt.anchoredPosition = portraitDuel ? new Vector2(18f, 18f) : new Vector2(28f, 22f);
-        rRt.sizeDelta = portraitDuel ? new Vector2(342f, 150f) : new Vector2(430f, 184f);
+        rRt.anchoredPosition = portraitDuel ? new Vector2(44f, 20f) : new Vector2(76f, 24f);
+        rRt.sizeDelta = portraitDuel ? new Vector2(376f, 164f) : new Vector2(474f, 204f);
 
         // 1. SOL OK BUTONU (◀)
         Transform leftT = _rootContainer.transform.Find("Btn_ArrowLeft");
@@ -422,8 +410,8 @@ public class TouchArrowControls : MonoBehaviour
         zRt.anchorMin = new Vector2(0f, 0f);
         zRt.anchorMax = new Vector2(0f, 0f);
         zRt.pivot = new Vector2(0f, 0f);
-        zRt.anchoredPosition = portraitDuel ? new Vector2(-18f, -18f) : new Vector2(-28f, -22f);
-        zRt.sizeDelta = portraitDuel ? new Vector2(412f, 260f) : new Vector2(572f, 320f);
+        zRt.anchoredPosition = portraitDuel ? new Vector2(-24f, -20f) : new Vector2(-40f, -24f);
+        zRt.sizeDelta = portraitDuel ? new Vector2(430f, 275f) : new Vector2(580f, 340f);
 
         Image zImg = zoneObj.GetComponent<Image>() ?? zoneObj.AddComponent<Image>();
         zImg.sprite = null;
@@ -431,7 +419,7 @@ public class TouchArrowControls : MonoBehaviour
         zImg.raycastTarget = true;
 
         ArrowExpandedTouchPad pad = zoneObj.GetComponent<ArrowExpandedTouchPad>() ?? zoneObj.AddComponent<ArrowExpandedTouchPad>();
-        pad.Bind(this, zRt, splitLocalX: portraitDuel ? 187f : 240f);
+        pad.Bind(this, zRt, splitLocalX: portraitDuel ? 210f : 275f);
     }
 
     internal void SetTouchPadState(bool leftPressed, bool rightPressed, bool playClick)
@@ -454,7 +442,7 @@ public class TouchArrowControls : MonoBehaviour
         rt.anchorMax = new Vector2(0f, 0f);
         rt.pivot = new Vector2(0.5f, 0.5f);
         rt.anchoredPosition = pos;
-        rt.sizeDelta = new Vector2(184f, 168f); // 2 kademe büyütülmüş konforlu askeri dokunma alanı
+        rt.sizeDelta = new Vector2(206f, 188f); // Daha sağa alınmış ve bir tık büyütülmüş konforlu askeri dokunma alanı
 
         Image bg = btnObj.AddComponent<Image>();
         Sprite arrowSpr = GetArrowSprite(spriteResName, isLeft);

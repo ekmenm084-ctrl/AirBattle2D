@@ -133,9 +133,12 @@ public class BackgroundScroller : MonoBehaviour
         _sr2.color = EffectiveNormalColor;
     }
 
+    private Camera _cachedCam;
+
     private void Update()
     {
-        Camera cam = Camera.main;
+        if (_cachedCam == null) _cachedCam = Camera.main;
+        Camera cam = _cachedCam;
         if (cam != null && (Screen.width != _lastScreenW || Screen.height != _lastScreenH || Mathf.Abs(cam.orthographicSize - _lastOrthoSize) > 0.05f))
         {
             SetupWorldScroller();

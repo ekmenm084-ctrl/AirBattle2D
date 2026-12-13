@@ -425,6 +425,11 @@ public class PlayerCombatManeuvers : MonoBehaviour
         }
     }
 
+    private bool _ultiSpeedBoostApplied = false;
+    private float _appliedUltiSpeedMult = 1f;
+    private bool _stealthColorActive = false;
+    private Color _savedStealthBaseColor = Color.white;
+
     private void GrantAircraftUltiSustainment(float healHull, float shieldAmount)
     {
         if (healHull > 0f && _health != null && !_health.IsDead)
@@ -432,9 +437,17 @@ public class PlayerCombatManeuvers : MonoBehaviour
             _health.Heal(healHull);
         }
 
-        if (shieldAmount > 0f && (_controller == null || _controller.isPlayer1))
+        if (shieldAmount > 0f)
         {
-            PlayerUpgradeManager.Instance?.GrantShield(shieldAmount);
+            bool isTwoPlayerDuel = (GameManager.Instance != null && GameManager.Instance.CurrentMode == GameManager.GameMode.TwoPlayer);
+            if (isTwoPlayerDuel)
+            {
+                _health?.SetEnemyShield(shieldAmount);
+            }
+            else if (_controller == null || _controller.isPlayer1)
+            {
+                PlayerUpgradeManager.Instance?.GrantShield(shieldAmount);
+            }
         }
     }
 
@@ -618,18 +631,22 @@ public class PlayerCombatManeuvers : MonoBehaviour
         // ==============================================================
         // 2. FAZ: UÇAĞA ÖZEL AKTİF GÜÇLENDİRME FAZI
         // ==============================================================
-        float originalMoveSpeed = _controller != null ? _controller.moveSpeed : 7f;
-        int originalBullets = _shooter != null ? _shooter.bulletsPerShot : 1;
-        float originalFireRate = _shooter != null ? _shooter.fireRate : 0.28f;
-        float originalDamage = _shooter != null ? _shooter.bulletDamage : 20f;
-        Color originalSrColor = _sr != null ? _sr.color : Color.white;
+        RevertActiveUltiModifiers();
 
-        if (_controller != null) _controller.moveSpeed = originalMoveSpeed * speedMultiplier;
+        if (_controller != null && speedMultiplier > 0.01f)
+        {
+            _appliedUltiSpeedMult = speedMultiplier;
+            _controller.moveSpeed *= _appliedUltiSpeedMult;
+            _ultiSpeedBoostApplied = true;
+        }
         if (_shooter != null)
         {
-            _shooter.bulletsPerShot = Mathf.Max(originalBullets, targetBarrels);
-            _shooter.fireRate = Mathf.Min(originalFireRate, targetFireRate);
-            _shooter.bulletDamage = originalDamage * damageMultiplier;
+            _shooter.SetUltimateBoost(true, targetBarrels, targetFireRate, damageMultiplier);
+        }
+        if (stealthShimmer && _sr != null)
+        {
+            _savedStealthBaseColor = _sr.color;
+            _stealthColorActive = true;
         }
 
         CreateOverdriveAura(themeColor);
@@ -697,20 +714,10 @@ public class PlayerCombatManeuvers : MonoBehaviour
         // ==============================================================
         // 3. FAZ: NORMALE DÖNÜŞ VE SİSTEMLERİN SOĞUMASI
         // ==============================================================
-        if (_controller != null) _controller.moveSpeed = originalMoveSpeed;
-        if (_shooter != null)
-        {
-            _shooter.bulletsPerShot = originalBullets;
-            _shooter.fireRate = originalFireRate;
-            _shooter.bulletDamage = originalDamage;
-        }
+        RevertActiveUltiModifiers();
         if (_health != null && !isDodging)
         {
             _health.isInvulnerable = false;
-        }
-        if (_sr != null && stealthShimmer)
-        {
-            _sr.color = originalSrColor;
         }
 
         DestroyOverdriveAura();
@@ -718,6 +725,27 @@ public class PlayerCombatManeuvers : MonoBehaviour
         isOverdriveActive = false;
         overdriveRemaining = 0f;
         _overdriveCoroutine = null;
+    }
+
+    private void RevertActiveUltiModifiers()
+    {
+        if (_ultiSpeedBoostApplied && _controller != null && _appliedUltiSpeedMult > 0.01f)
+        {
+            _controller.moveSpeed /= _appliedUltiSpeedMult;
+        }
+        _ultiSpeedBoostApplied = false;
+        _appliedUltiSpeedMult = 1f;
+
+        if (_shooter != null)
+        {
+            _shooter.SetUltimateBoost(false);
+        }
+
+        if (_stealthColorActive && _sr != null)
+        {
+            _sr.color = _savedStealthBaseColor;
+        }
+        _stealthColorActive = false;
     }
 
     private void CreateOverdriveAura(Color auraColor)
@@ -747,11 +775,34 @@ public class PlayerCombatManeuvers : MonoBehaviour
         }
     }
 
+    public void ResetForDuel()
+    {
+        StopAllCoroutines();
+        RevertActiveUltiModifiers();
+        DestroyOverdriveAura();
+        if (_health != null) _health.isInvulnerable = false;
+        isDodging = false;
+        isOverdriveActive = false;
+        overdriveRemaining = 0f;
+        _dodgeCoroutine = null;
+        _overdriveCoroutine = null;
+        dodgeCooldown = 3.0f;
+        ultiChargeMultiplier = 1.0f;
+        currentUlti = 0f;
+        _lastDodgeTime = -999f;
+    }
+
     private void OnDisable()
     {
+        RevertActiveUltiModifiers();
+        if (_health != null) _health.isInvulnerable = false;
+        if (_originalScale.sqrMagnitude > 0.01f) transform.localScale = _originalScale;
         DestroyOverdriveAura();
         isDodging = false;
         isOverdriveActive = false;
+        overdriveRemaining = 0f;
+        _dodgeCoroutine = null;
+        _overdriveCoroutine = null;
     }
 
     private void OnDestroy()

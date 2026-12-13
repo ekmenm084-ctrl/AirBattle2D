@@ -151,8 +151,11 @@ public class EnemyFormationManager : MonoBehaviour
     private bool IsGamePausedOrEnded()
     {
         if (Time.timeScale <= 0.01f) return true;
+        if (MainMenuManager.Instance != null && MainMenuManager.Instance.IsAnyMenuPanelOpen()) return true;
         if (GameManager.Instance != null)
         {
+            if (GameManager.Instance.IsGameEnded || GameManager.Instance.CurrentMode == GameManager.GameMode.TwoPlayer)
+                return true;
             if (GameManager.Instance.plane1Health == null || GameManager.Instance.plane1Health.IsDead)
                 return true;
         }

@@ -71,7 +71,8 @@ public class PlaneHealth : MonoBehaviour
                 return;
             }
         }
-        else if (!isP1 && currentEnemyShield > 0f)
+
+        if (currentEnemyShield > 0f)
         {
             float absorbed = Mathf.Min(currentEnemyShield, amount);
             currentEnemyShield = Mathf.Max(0f, currentEnemyShield - absorbed);
@@ -80,10 +81,12 @@ public class PlaneHealth : MonoBehaviour
             pve?.TriggerHitFlash(isShieldHit: true);
             VFXManager.SpawnHitSparks(hitPoint, Color.cyan);
             AudioManager.Instance?.PlayShieldHit();
+            if (isP1) CameraShake.ShakeHit();
 
             if (amount <= 0.01f)
             {
-                DamageNumberManager.EnsureInstance()?.SpawnDamageNumber(hitPoint, absorbed, isCrit, isPlayerDamage: false);
+                if (!isP1)
+                    DamageNumberManager.EnsureInstance()?.SpawnDamageNumber(hitPoint, absorbed, isCrit, isPlayerDamage: false);
                 GameUI uiEnemyShield = FindObjectOfType<GameUI>();
                 uiEnemyShield?.UpdateHealthBars();
                 return;
@@ -134,8 +137,9 @@ public class PlaneHealth : MonoBehaviour
             VFXManager.SpawnExplosion(transform.position, isBoss);
         }
 
-        // Düşman uçağı düştüğünde ganimet (Loot) bırak
-        if (pc != null && !pc.isPlayer1)
+        // Düşman uçağı düştüğünde ganimet (Loot) bırak (2 Oyunculu Düelloda solo ganimet düşmez)
+        bool isTwoPlayerDuel = (GameManager.Instance != null && GameManager.Instance.CurrentMode == GameManager.GameMode.TwoPlayer);
+        if (pc != null && !pc.isPlayer1 && !isTwoPlayerDuel)
         {
             LootDropManager.TryDropLoot(transform.position, isBoss);
         }

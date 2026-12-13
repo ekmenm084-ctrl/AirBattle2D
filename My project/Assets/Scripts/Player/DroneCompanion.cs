@@ -514,6 +514,8 @@ public class DroneCompanion : MonoBehaviour
     private void Update()
     {
         if (Time.timeScale <= 0f) return;
+        if (MainMenuManager.Instance != null && MainMenuManager.Instance.IsAnyMenuPanelOpen()) return;
+        if (GameManager.Instance != null && (GameManager.Instance.IsGameEnded || GameManager.Instance.CurrentMode == GameManager.GameMode.TwoPlayer)) return;
 
         // Kullandıkça aşınma & batarya yıpranması
         _wearTimer += Time.deltaTime;

@@ -353,7 +353,7 @@ public class LeaderboardManager : MonoBehaviour
                 {
                     float bhBest = ProfileManager.GetFloat(GetLocalDiffPrefKey(m, diff), 0f);
                     if (bhBest > 1f)
-                        StartCoroutine(UploadScoreToSupabaseRoutine(m, diff, Mathf.RoundToInt(bhBest), bhBest, $"BULLET|{dLabel}"));
+                        StartCoroutine(UploadScoreToSupabaseRoutine(m, diff, Mathf.FloorToInt(bhBest), bhBest, $"BULLET|{dLabel}"));
                 }
                 else
                 {
@@ -547,11 +547,11 @@ public class LeaderboardManager : MonoBehaviour
 
         return baseKey switch
         {
-            "endless" => "SONSUZ",
-            "boss_rush" => "BOSS RUSH",
-            "time_attack" => "ZAMAN TAARRUZU",
-            "bullet_hell" => "MERMİ FIRTINASI",
-            "hardcore" => "HARDCORE",
+            "endless" => "SONSUZ HAREKÂT",
+            "boss_rush" => "AS FİLOSU",
+            "time_attack" => "YILDIRIM ÖNLEME",
+            "bullet_hell" => "YOĞUN ATEŞ",
+            "hardcore" => "DEMİR KANAT",
             _ => "HAREKAT"
         };
     }
@@ -568,13 +568,13 @@ public class LeaderboardManager : MonoBehaviour
         string baseTitle = GetBaseModeTitle(modeKey, extraInfo);
         if (baseTitle == "HAREKAT")
             return $"{Mathf.Max(1, score)}. BÖLÜM";
-        if (baseTitle == "SONSUZ")
+        if (baseTitle == "SONSUZ HAREKÂT")
             return $"{Mathf.Max(1, score)}. DALGA";
-        if (baseTitle == "BOSS RUSH" || baseTitle == "HARDCORE")
+        if (baseTitle == "AS FİLOSU" || baseTitle == "DEMİR KANAT")
             return $"{Mathf.Max(1, score)}. AŞAMA";
-        if (baseTitle == "ZAMAN TAARRUZU")
+        if (baseTitle == "YILDIRIM ÖNLEME")
             return $"{Mathf.Max(1, score)} İMHA";
-        if (baseTitle == "MERMİ FIRTINASI")
+        if (baseTitle == "YOĞUN ATEŞ")
         {
             int sec = score > 0 ? score : Mathf.RoundToInt(timeSeconds);
             return $"{Mathf.Max(1, sec)} SN";
@@ -1092,7 +1092,7 @@ public class LeaderboardManager : MonoBehaviour
                 int s = (int)(timeSeconds % 60f);
                 return $"{m:00}:{s:00} SN";
             case BoardMode.BossRush:
-                return $"{score:N0} PUAN";
+                return $"{Mathf.Clamp(score >= 100 ? score / 100 : score, 1, 4)}. AŞAMA";
             case BoardMode.Hardcore:
                 return $"BOSS #{score}";
             default:
@@ -1131,9 +1131,10 @@ public class LeaderboardManager : MonoBehaviour
                 return "HAYATTA KALAN";
 
             case BoardMode.BossRush:
-                if (score >= 1200) return "TİTAN KATİLİ";
-                if (score >= 800)  return "BOSS CELLADI";
-                if (score >= 400)  return "ELİT İMHA ASİ";
+                int brStage = score >= 100 ? score / 100 : score;
+                if (brStage >= 4) return "TİTAN KATİLİ";
+                if (brStage >= 3) return "BOSS CELLADI";
+                if (brStage >= 2) return "ELİT İMHA ASİ";
                 return "AVCILIK FİLOSU";
 
             case BoardMode.Hardcore:
