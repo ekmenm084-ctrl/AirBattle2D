@@ -174,7 +174,7 @@ public class TwoPlayerDuelManager : MonoBehaviour
         maneuvers.ResetForDuel();
 
         // 3. Dikey (Portrait) 2 Kişilik VS başlangıç pozisyonları (kontrollerin önünde net görüş hattı: y = ±4.7f)
-        ph.transform.localScale = new Vector3(0.86f, 0.86f, 1f);
+        ph.transform.localScale = new Vector3(0.98f, 0.98f, 1f);
         if (isPlayer1)
         {
             ph.transform.position = new Vector3(0f, -4.7f, 0f);

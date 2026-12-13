@@ -171,7 +171,7 @@ public class GameManager : MonoBehaviour
 
         if (plane2Health != null)
         {
-            plane2Health.transform.localScale = new Vector3(0.86f, 0.86f, 1f);
+            plane2Health.transform.localScale = new Vector3(0.98f, 0.98f, 1f);
             _plane2OriginalScale = plane2Health.transform.localScale;
             var ai = plane2Health.GetComponent<AIController>();
             if (ai != null)

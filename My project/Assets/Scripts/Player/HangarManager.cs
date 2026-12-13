@@ -1694,7 +1694,7 @@ public class HangarManager : MonoBehaviour
         }
 
         // Uçak ölçeğini savaş alanı için bir kademe büyütülmüş ideal boyuta ayarla
-        pc.transform.localScale = new Vector3(0.86f, 0.86f, 1f);
+        pc.transform.localScale = new Vector3(0.98f, 0.98f, 1f);
 
         if (sr != null)
         {
